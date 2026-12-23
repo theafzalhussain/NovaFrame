@@ -7,7 +7,7 @@
  * re-added, so there is no moment where the document has no title or no canonical URL.
  */
 import { useEffect } from "react";
-import { resolveMeta, type PageMeta } from "./seo";
+import { sharePreview, resolveMeta, type PageMeta } from "./seo";
 import type { SiteContent } from "../data/types";
 
 /** Marks the elements this module owns, so a stale tag is never left behind. */
@@ -44,22 +44,27 @@ function upsertLink(rel: string, href: string) {
 
 /** Writes one resolved page's metadata into the document head. */
 export function applyMeta(meta: PageMeta) {
+  const preview = sharePreview(meta);
   if (document.title !== meta.title) document.title = meta.title;
 
   upsertMeta("name", "description", meta.description);
   upsertMeta("name", "robots", meta.robots);
   upsertLink("canonical", meta.canonical);
 
-  upsertMeta("property", "og:title", meta.title);
-  upsertMeta("property", "og:description", meta.description);
+  upsertMeta("property", "og:title", preview.title);
+  upsertMeta("property", "og:description", preview.description);
   upsertMeta("property", "og:url", meta.canonical);
   upsertMeta("property", "og:type", meta.ogType);
   upsertMeta("property", "og:locale", "en_IN");
 
-  upsertMeta("name", "twitter:card", meta.image ? "summary_large_image" : "summary");
-  upsertMeta("name", "twitter:title", meta.title);
-  upsertMeta("name", "twitter:description", meta.description);
+  upsertMeta("name", "twitter:card", preview.card);
+  upsertMeta("name", "twitter:title", preview.title);
+  upsertMeta("name", "twitter:description", preview.description);
 
+  for (const key of ["og:image:type", "og:image:width", "og:image:height"] as const) {
+    if (preview.imageTags) upsertMeta("property", key, preview.imageTags[key]);
+    else removeMeta("property", key);
+  }
   if (meta.image) {
     upsertMeta("property", "og:image", meta.image);
     upsertMeta("name", "twitter:image", meta.image);

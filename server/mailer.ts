@@ -447,7 +447,8 @@ function renderHtml(spec: EmailSpec, ctx: MailContext) {
   );
 
   const site = ctx.siteUrl ? `&nbsp;&nbsp;·&nbsp;&nbsp;<a href="${esc(ctx.siteUrl)}" style="color:#c2baab;text-decoration:none;white-space:nowrap;">${esc(hostOf(ctx.siteUrl))}</a>` : "";
-  const monogram = esc((settings.short || settings.name).charAt(0).toUpperCase());
+  // Use the public site logo even when the API runs on a separate host.
+  const logo = "https://webxstudio.me/brand/logo.png";
 
   return `<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -480,7 +481,9 @@ function renderHtml(spec: EmailSpec, ctx: MailContext) {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td valign="middle">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td align="center" valign="middle" width="40" height="40" style="width:40px;height:40px;border:1px solid #c3954a;border-radius:11px;background:#15120e;font-family:${SERIF};font-size:21px;line-height:40px;color:#e3c88c;">${monogram}</td>
+          <td align="center" valign="middle" width="40" height="40" style="width:40px;height:40px;">
+            <img src="${logo}" alt="${esc(settings.short || settings.name)}" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:10px;color:#e3c88c;">
+          </td>
           <td valign="middle" style="padding-left:12px;">
             <div style="font-family:${SERIF};font-size:19px;line-height:1;color:#f3eee5;">${esc(settings.short || settings.name)}<span style="color:#d4ad66;">.</span></div>
             <div style="margin-top:6px;font-family:${MONO};font-size:8.5px;letter-spacing:3.6px;text-transform:uppercase;color:#9b9385;">Studio</div>

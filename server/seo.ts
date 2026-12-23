@@ -25,7 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Collections } from "../src/data/types.js";
 import { getSiteContent } from "./content.js";
-import { canonicalPath, isIndexable, resolveMeta, sitemapEntries, type PageMeta } from "../src/lib/seo.js";
+import { canonicalPath, isIndexable, sharePreview, resolveMeta, sitemapEntries, type PageMeta } from "../src/lib/seo.js";
 
 const MARKER_START = "<!-- seo:start -->";
 const MARKER_END = "<!-- seo:end -->";
@@ -148,23 +148,27 @@ function loadTemplate(indexPath: string): Template {
 
 /** The `<head>` tags for one page. */
 export function metaTags(meta: PageMeta): string {
+  const preview = sharePreview(meta);
   const tags: string[] = [
     `<title>${esc(meta.title)}</title>`,
     `<meta name="description" content="${esc(meta.description)}" />`,
     `<link rel="canonical" href="${esc(meta.canonical)}" />`,
     `<meta name="robots" content="${esc(meta.robots)}" />`,
     `<meta property="og:site_name" content="WebXstudio" />`,
-    `<meta property="og:title" content="${esc(meta.title)}" />`,
-    `<meta property="og:description" content="${esc(meta.description)}" />`,
+    `<meta property="og:title" content="${esc(preview.title)}" />`,
+    `<meta property="og:description" content="${esc(preview.description)}" />`,
     `<meta property="og:url" content="${esc(meta.canonical)}" />`,
     `<meta property="og:type" content="${meta.ogType}" />`,
     `<meta property="og:locale" content="en_IN" />`,
-    `<meta name="twitter:card" content="${meta.image ? "summary_large_image" : "summary"}" />`,
-    `<meta name="twitter:title" content="${esc(meta.title)}" />`,
-    `<meta name="twitter:description" content="${esc(meta.description)}" />`,
+    `<meta name="twitter:card" content="${preview.card}" />`,
+    `<meta name="twitter:title" content="${esc(preview.title)}" />`,
+    `<meta name="twitter:description" content="${esc(preview.description)}" />`,
   ];
   if (meta.image) {
     tags.push(`<meta property="og:image" content="${esc(meta.image)}" />`);
+    for (const [property, value] of Object.entries(preview.imageTags ?? {})) {
+      tags.push(`<meta property="${property}" content="${value}" />`);
+    }
     tags.push(`<meta name="twitter:image" content="${esc(meta.image)}" />`);
     if (meta.imageAlt) {
       tags.push(`<meta property="og:image:alt" content="${esc(meta.imageAlt)}" />`);

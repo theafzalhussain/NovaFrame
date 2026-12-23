@@ -354,6 +354,7 @@ function FounderSection() {
   const founder = collections.team[0];
   const pause = usePauseOffscreen();
   if (!founder) return null;
+  const portraitRole = founder.role.replace(/\bLead Engineer\b/i, "Full Stack Developer");
   return (
     <section ref={pause} className="relative overflow-hidden border-y border-gold-300/[0.07] bg-ink-900/50 py-28 md:py-36">
       <div className="shell grid items-center gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
@@ -365,7 +366,7 @@ function FounderSection() {
               {founder.photo ? (
                 <Picture
                   src={founder.photo}
-                  alt={`${founder.name}, ${founder.role}`}
+                  alt={`${founder.name}, ${portraitRole}`}
                   sizes="(min-width: 1024px) 460px, 90vw"
                   className="h-full w-full object-cover object-[50%_22%] transition duration-700 group-hover:scale-[1.03]"
                 />
@@ -379,7 +380,7 @@ function FounderSection() {
                 <div className="flex items-end justify-between gap-3">
                   <div>
                     <p className="display text-[1.6rem] leading-none text-ivory">{founder.name}</p>
-                    <p className="mt-1.5 text-[12.5px] font-medium tracking-wide text-gold-200">{founder.role}</p>
+                    <p className="mt-1.5 text-[12.5px] font-medium tracking-wide text-gold-200">{portraitRole}</p>
                   </div>
                   <span className="chip shrink-0">
                     <Icon name="map-pin" className="h-3.5 w-3.5 text-gold-300" /> {founder.location ?? settings.city}

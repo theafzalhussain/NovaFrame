@@ -53,7 +53,7 @@ export default function Services() {
         <div className="shell space-y-6">
           {services.map((s, i) => (
             <Reveal key={s.id}>
-              <article id={`svc-${s.id}`} className="lux-card scroll-mt-32 overflow-hidden">
+              <article id={`svc-${s.id}`} className="cv-auto lux-card scroll-mt-32 overflow-hidden">
                 <div className="grid lg:grid-cols-[0.95fr_1.05fr]">
                   <div className={cn("relative flex flex-col p-8 md:p-12", i % 2 === 1 && "lg:order-2")}>
                     <div className="flex items-center justify-between">

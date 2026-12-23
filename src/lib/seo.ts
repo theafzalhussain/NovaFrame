@@ -484,6 +484,18 @@ export type ResolveInput = {
   origin: string;
 };
 
+// Keep search titles separate from the shorter text shown in shared links.
+export function sharePreview(meta: PageMeta) {
+  const home = meta.path === "/";
+  const logo = meta.image?.endsWith("/brand/logo.png");
+  return {
+    title: home ? "WebXstudio | Website & Mobile App Development" : meta.title,
+    description: home ? "Explore custom websites, online stores and mobile apps by WebXstudio, New Delhi. View our work, compare pricing and book a free call." : meta.description,
+    card: logo || !meta.image ? "summary" : "summary_large_image",
+    imageTags: logo ? { "og:image:type": "image/png", "og:image:width": "512", "og:image:height": "512" } : null,
+  };
+}
+
 export function resolveMeta({ path, content, origin }: ResolveInput): PageMeta {
   const s = content.settings;
   const canonical = canonicalPath(path);
