@@ -1,14 +1,15 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type AnchorHTMLAttributes,
+  useTransition,
   type ReactNode,
 } from "react";
+import { RouterContext, type RouterValue } from "./navigation";
+export { Link, useRouter, type RouterValue } from "./navigation";
 
 /**
  * Clean-path router: `/work/eshopper?tab=x`.
@@ -25,21 +26,6 @@ import {
  * rewritten to the clean path on arrival, so nothing that used to work breaks.
  * A bare `#section` is still treated as an in-page anchor.
  */
-export type RouterValue = {
-  path: string;
-  query: URLSearchParams;
-  segments: string[];
-  navigate: (to: string, opts?: { replace?: boolean }) => void;
-};
-
-const RouterContext = createContext<RouterValue>({
-  path: "/",
-  query: new URLSearchParams(),
-  segments: [],
-  navigate: () => {},
-});
-
-/** Strips a trailing slash so "/services/" and "/services" are one route (and one URL). */
 function normalize(pathname: string) {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, "") : "/";
   return clean || "/";
@@ -64,53 +50,62 @@ function migrateLegacyHash(): string {
   return "";
 }
 
-const carriedHash = migrateLegacyHash();
+migrateLegacyHash();
 
-function readLocation(): { path: string; search: string } {
-  if (typeof window === "undefined") return { path: "/", search: "" };
-  return { path: normalize(window.location.pathname), search: window.location.search.replace(/^\?/, "") };
+function readLocation() {
+  if (typeof window === "undefined") return {path:"/",search:"",hash:""};
+  const { pathname, search, hash } = window.location;
+  const path = normalize(pathname).replace(/^\/(services|capabilities)\/digital-invitation-design$/, "/services/digital-invitations");
+  if (path !== normalize(pathname)) window.history.replaceState(null,"",path+search+hash);
+  return {path, search:search.slice(1), hash};
 }
 
 export function RouterProvider({ children }: { children: ReactNode }) {
   const [loc, setLoc] = useState(readLocation);
-  const pathRef = useRef(loc.path);
-  pathRef.current = loc.path;
-  // Only the very first route render should keep the scroll position the browser restored
-  // (or jump to an anchor carried over from a legacy hash URL).
-  const firstRender = useRef(true);
-
+  const [pending, startNavigation] = useTransition();
+  const previous = useRef(loc.path);
   useEffect(() => {
-    // Back / forward buttons.
-    const onPop = () => setLoc(readLocation());
+    const onPop = () => startNavigation(() => setLoc(readLocation()));
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onPop);
+    };
   }, []);
 
   const navigate = useCallback((to: string, opts?: { replace?: boolean }) => {
-    const [rawPath, rawQuery = ""] = to.split("?");
-    const [search, hash = ""] = rawQuery.split("#");
-    const target = normalize(rawPath.startsWith("/") ? rawPath : `/${rawPath}`);
-    const url = `${target}${search ? `?${search}` : ""}${hash ? `#${hash}` : ""}`;
-    const current = `${window.location.pathname}${window.location.search}`;
-
-    if (current === url) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    const dest = new URL(to.startsWith("#") || to.startsWith("?") ? to : "/"+to.replace(/^\/+/, ""),window.location.href);
+    const url = normalize(dest.pathname)+dest.search+dest.hash;
+    const current = location.pathname+location.search+location.hash;
+    if (url === current && !dest.hash) {
+      window.scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
       return;
     }
-    window.history[opts?.replace ? "replaceState" : "pushState"](null, "", url);
-    setLoc(readLocation());
-    if (hash) scrollToId(decodeURIComponent(hash));
+    if (url !== current) history[opts?.replace ? "replaceState" : "pushState"](null,"",url);
+    // Let Suspense keep the current page interactive while a new route downloads.
+    startNavigation(() => setLoc(readLocation()));
   }, []);
 
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      const anchor = (carriedHash || window.location.hash).replace(/^#/, "");
-      if (anchor) requestAnimationFrame(() => scrollToId(decodeURIComponent(anchor)));
-      return;
-    }
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, [loc.path]);
+  useLayoutEffect(() => {
+    const changed = previous.current !== loc.path;
+    previous.current = loc.path;
+    if (changed) window.scrollTo({ top: 0, behavior: "instant" });
+    if (!loc.hash) return;
+    let id=loc.hash.slice(1);
+    try { id=decodeURIComponent(id); } catch { return; }
+    // A deep link can arrive before its lazy page has mounted.
+    const jump = () => {
+      if (!document.getElementById(id)) return false;
+      scrollToId(id);
+      return true;
+    };
+    if (jump()) return;
+    const observer=new MutationObserver(()=>{if(jump()) observer.disconnect()});
+    observer.observe(document.body,{childList:true,subtree:true});
+    const timeout=window.setTimeout(()=>observer.disconnect(),8000);
+    return ()=>{observer.disconnect();window.clearTimeout(timeout)};
+  }, [loc]);
 
   const value = useMemo<RouterValue>(
     () => ({
@@ -122,34 +117,11 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     [loc, navigate],
   );
 
-  return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
-}
-
-export function useRouter() {
-  return useContext(RouterContext);
-}
-
-type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { to: string };
-
-/**
- * An in-app link. The `href` is the real path, so it is crawlable and can be opened in a
- * new tab; a plain left-click is handled in the page without a round trip to the server.
- */
-export function Link({ to, children, onClick, ...rest }: LinkProps) {
-  const { navigate } = useRouter();
   return (
-    <a
-      href={to}
-      onClick={(event) => {
-        onClick?.(event);
-        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        event.preventDefault();
-        navigate(to);
-      }}
-      {...rest}
-    >
+    <RouterContext.Provider value={value}>
       {children}
-    </a>
+      {pending && <div className="route-progress" role="status" aria-label="Loading page" />}
+    </RouterContext.Provider>
   );
 }
 
@@ -164,8 +136,8 @@ export function scrollToId(id: string, block: ScrollLogicalPosition = "start") {
   if (!target) return;
   const root = document.documentElement;
   root.classList.add("cv-measure");
-  void root.offsetHeight; // lay out with real section heights before measuring the target
-  target.scrollIntoView({ behavior: "smooth", block });
+  // scrollIntoView measures the updated sections itself, including scroll padding.
+  target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block });
   let timer = 0;
   const done = () => {
     window.clearTimeout(timer);

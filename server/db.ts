@@ -1,3 +1,4 @@
+import { upgradeServiceCatalog } from "./service-upgrade.js";
 /**
  * WebXstudio — SQLite / libSQL data layer
  * ----------------------------------------------
@@ -554,9 +555,13 @@ export type SettingsKey = "site" | "advanced";
 
 export async function readSetting<T>(key: SettingsKey): Promise<T | null> {
   const row = await get<{ value: string }>("SELECT value, updated_at FROM settings WHERE key = ?", [key]);
-  if (!row) return null;
+  return parseSetting<T>(row?.value);
+}
+
+function parseSetting<T>(value: unknown): T | null {
+  if (typeof value !== "string") return null;
   try {
-    return JSON.parse(row.value) as T;
+    return JSON.parse(value) as T;
   } catch {
     return null;
   }
@@ -580,7 +585,28 @@ export type ContentRow = {
   updated_at: string;
 };
 
+const LAST_UPDATE = `
+  SELECT max(t) AS t FROM (
+    SELECT max(updated_at) AS t FROM content
+    UNION ALL SELECT max(updated_at) FROM settings
+  )`;
+
 export const contentQ = {
+  // One read transaction and one Turso round trip for a consistent public snapshot.
+  async publicSnapshot() {
+    const [published, settings, version] = await db.batch([
+      "SELECT * FROM content WHERE published = 1 ORDER BY collection, sort_order, created_at",
+      "SELECT key, value FROM settings WHERE key IN ('site', 'advanced')",
+      LAST_UPDATE,
+    ], "read");
+    const setting = (key: SettingsKey) => parseSetting(settings.rows.find(row => row.key === key)?.value);
+    return {
+      rows: published.rows as unknown as ContentRow[],
+      site: setting("site"),
+      advanced: setting("advanced"),
+      version: String(version.rows[0]?.t ?? ""),
+    };
+  },
   listPublished: (collection: string) =>
     all<ContentRow>(
       "SELECT * FROM content WHERE collection = ? AND published = 1 ORDER BY sort_order ASC, created_at ASC",
@@ -618,13 +644,7 @@ export const contentQ = {
     all<{ collection: string; published: number; total: number }>(
       `SELECT collection, sum(published) AS published, count(*) AS total FROM content GROUP BY collection`,
     ),
-  lastUpdate: () =>
-    get<{ t: string | null }>(`
-      SELECT max(t) AS t FROM (
-        SELECT max(updated_at) AS t FROM content
-        UNION ALL SELECT max(updated_at) FROM settings
-      )
-    `),
+  lastUpdate: () => get<{ t: string | null }>(LAST_UPDATE),
 };
 
 export function isCollection(name: string): name is CollectionName {
@@ -947,6 +967,7 @@ export async function initDb(): Promise<void> {
   if (!(await readSetting("advanced"))) await writeSetting("advanced", defaultContent.advanced);
   await renameBrand();
   await applyCopyFixes();
+  await upgradeServiceCatalog(db);
 
   /* ---- Owner-account bootstrap ---- */
   const adminCount = (await get<{ c: number }>("SELECT count(*) AS c FROM admin_users"))?.c ?? 0;

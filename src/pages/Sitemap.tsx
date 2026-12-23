@@ -1,3 +1,4 @@
+import { solutions } from "../data/solutions";
 import { Icon } from "../components/Icons";
 import { PageHero, Reveal } from "../components/ui";
 import { useContent } from "../lib/content";
@@ -24,6 +25,7 @@ export default function Sitemap() {
       ],
     },
     { title: "Services", links: collections.services.map((s) => ({ label: s.title, to: `/services/${s.id}` })) },
+    { title: "Project guides", links: solutions.map(s => ({label:s.name,to:"/solutions/"+s.slug})) },
     { title: "Case studies", links: collections.projects.map((p) => ({ label: p.title, to: `/work/${p.id}` })) },
     { title: "Insights", links: collections.insights.map((a) => ({ label: a.title, to: `/insights/${a.id}` })) },
     {

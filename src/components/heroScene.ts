@@ -1,3 +1,4 @@
+import reflectionUrl from "virtual:reflection-url";
 /**
  * "The Armillary" — a real-time WebGL centrepiece.
  * Polished obsidian core with engraved meridians and a gold atmosphere, precessing gold rings
@@ -63,6 +64,8 @@ import {
 export type HeroQuality = "full" | "lite";
 
 type Options = {
+  canvas: HTMLCanvasElement;
+  context: WebGL2RenderingContext;
   quality: HeroQuality;
   reduced: boolean;
   /** First frame is on screen. */
@@ -83,7 +86,7 @@ function bakeEnvironmentOffThread(timeoutMs = 12000): Promise<DataTexture | null
   return new Promise((resolve) => {
     let worker: Worker;
     try {
-      worker = new Worker(new URL("./pmremWorker.ts", import.meta.url), { type: "module" });
+      worker = new Worker(reflectionUrl, { type: "module" });
     } catch {
       resolve(null);
       return;
@@ -128,7 +131,7 @@ export function prewarmEnvironment() {
 }
 
 /** Builds the scene inside `mount` and returns a cleanup function (safe to call at any time). */
-export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady, onFail }: Options): () => void {
+export function createHeroScene(mount: HTMLElement, { canvas, context, quality, reduced, onReady, onFail }: Options): () => void {
   const lite = quality === "lite";
   const disposables: { dispose: () => void }[] = [];
   const track = <T extends { dispose: () => void }>(o: T) => {
@@ -146,6 +149,7 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
     disposables.forEach((d) => d.dispose());
     if (renderer) {
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
     }
   };
@@ -153,7 +157,7 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
   const init = async () => {
     /* ---------- Renderer ---------- */
     try {
-      renderer = new WebGLRenderer({ antialias: !lite, alpha: true, powerPreference: lite ? "low-power" : "default" });
+      renderer = new WebGLRenderer({ canvas, context, antialias: !lite, alpha: true, powerPreference: lite ? "low-power" : "default" });
     } catch {
       onFail();
       return;
@@ -572,7 +576,7 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
     const current = { x: 0, y: 0 };
     let elapsed = 0;
     let baseScale = 1;
-    const frame = () => {
+    const frame = (delta = 1 / 60) => {
       const t = elapsed;
       // Entrance: the instrument eases up to size and its rings unwind from a faster spin.
       const k = reducedMotion ? 1 : Math.min(1, t / 2.2);
@@ -581,8 +585,10 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
       dustMat.uniforms.uOpacity.value = intro;
       dustMat.uniforms.uTime.value = t;
       if (sweep) sweep.position.set(Math.cos(t * 0.35) * 5, Math.sin(t * 0.22) * 3, 4.5);
-      current.x += (target.x - current.x) * 0.04;
-      current.y += (target.y - current.y) * 0.04;
+      // Give the pointer the same easing at 30, 60 and 120 Hz.
+      const follow = 1 - Math.exp(-2.5 * delta);
+      current.x += (target.x - current.x) * follow;
+      current.y += (target.y - current.y) * follow;
       // A touch of camera parallax so the dust and the instrument separate in depth as the mouse moves.
       camera.position.set(current.x * 0.9, -current.y * 0.55, 10);
       camera.lookAt(0, 0, 0);
@@ -641,16 +647,17 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
     if (disposed) return;
 
     /* ---------- Loop ---------- */
-    // Lite runs at 30 fps, paced by a timer so the browser isn't woken for a frame it then skips,
-    // and holds still while the page is being scrolled (the GPU goes to smooth scrolling instead).
-    let frameInterval = lite ? 1000 / 30 : 0;
+    // Align draws to display frames. Chaining a timer after a costly draw added
+    // the cost of that draw to every interval and made 30 fps uneven.
+    let frameInterval = 1000 / (lite ? 30 : 60);
     let raf = 0;
-    let timer = 0;
+    let nextDraw = 0;
     let running = false;
     let visible = true;
     let prevNow = 0;
     let quietUntil = 0;
-    let reducedMotion = reduced;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = reduced || motion.matches;
 
     /* ---------- Adaptive quality ---------- */
     // The quality tier is chosen up front from device memory and core count, which is a guess.
@@ -664,9 +671,10 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
     const degrade = () => {
       if (tier >= 2) return;
       tier += 1;
-      if (tier === 1) pixelCap = lite ? 1 : 1.1; // fewer pixels is the cheapest win
-      else frameInterval = Math.max(frameInterval, 1000 / 30); // then halve the frame rate
-      applySize();
+      if (tier === 1) {
+        pixelCap = lite ? 0.9 : Math.min(1.1, gl.getPixelRatio() * 0.85);
+        applySize();
+      } else frameInterval = 1000 / 30;
       slow = 0;
       sampled = 0;
     };
@@ -674,13 +682,19 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
     const loop = (now: number) => {
       raf = 0;
       if (!running) return;
-      if (now >= quietUntil) {
+      if (now < quietUntil && lite) {
+        prevNow = 0;
+      } else if (now + 1 >= nextDraw) {
+        const interval = now < quietUntil ? 1000 / 30 : frameInterval;
+        nextDraw = (!nextDraw || now - nextDraw >= interval ? now : nextDraw) + interval;
         const delta = prevNow ? now - prevNow : 0;
         // Resume where it paused instead of jumping (caps long gaps, e.g. a backgrounded tab).
-        elapsed += prevNow ? Math.min(delta, 100) / 1000 : 1 / 60;
-        frame();
+        const dt = prevNow ? Math.min(delta, 66) / 1000 : 1 / 60;
+        elapsed += dt;
+        frame(dt);
+        prevNow = now;
         // Ignore the first second: shader compilation and first-paint work are not steady state.
-        if (tier < 2 && delta > 0 && delta < 500) {
+        if (tier < 2 && now >= quietUntil && delta > 0 && delta < 500) {
           sampled += 1;
           if (sampled > 60) {
             if (delta > frameBudget * 1.6) slow += 1;
@@ -689,24 +703,22 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
           }
         }
       }
-      prevNow = now;
-      if (frameInterval) timer = window.setTimeout(() => (raf = requestAnimationFrame(loop)), frameInterval - 6);
-      else raf = requestAnimationFrame(loop);
+      raf = requestAnimationFrame(loop);
     };
     const start = () => {
       if (running || reducedMotion || !visible || document.hidden || disposed) return;
       running = true;
       prevNow = 0;
+      nextDraw = 0;
       raf = requestAnimationFrame(loop);
     };
     const stop = () => {
       running = false;
       cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
     };
     teardown.push(stop);
     const onScroll = () => {
-      if (lite) quietUntil = performance.now() + 180;
+      if (running) quietUntil = performance.now() + 120;
     };
 
     const ro = new ResizeObserver(() => {
@@ -728,14 +740,13 @@ export function createHeroScene(mount: HTMLElement, { quality, reduced, onReady,
     );
     // Mouse only — on touch screens the scene shouldn't chase the finger while scrolling.
     const onPointer = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
+      if (!running || e.pointerType !== "mouse") return;
       target.x = e.clientX / window.innerWidth - 0.5;
       target.y = e.clientY / window.innerHeight - 0.5;
     };
     const onVisibility = () => (document.hidden ? stop() : start());
 
     // Reduced motion can be switched on mid-visit; honour it without needing a reload.
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onMotionChange = () => {
       reducedMotion = motion.matches;
       if (reducedMotion) {

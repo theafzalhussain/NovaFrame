@@ -5,13 +5,13 @@ import { Icon } from "./Icons";
 import { cn } from "../utils/cn";
 
 const PRESETS = [
-  { label: "Landing page", value: 12_000, icon: "layout" },
-  { label: "Business website", value: 30_000, icon: "globe" },
-  { label: "Online store", value: 60_000, icon: "cart" },
-  { label: "Web / mobile app", value: 1_50_000, icon: "phone" },
+  { label: "Landing page", value: 7_000, icon: "layout" },
+  { label: "Business website", value: 10_000, icon: "globe" },
+  { label: "Online store", value: 15_000, icon: "cart" },
+  { label: "Web / mobile app", value: 25_000, icon: "phone" },
 ];
-const MIN = 5_000;
-const MAX = 5_00_000;
+const MIN = 7_000;
+const MAX = 25_000;
 const INSTALLMENT_NAMES = ["Advance", "Milestone 2", "Milestone 3", "Final payment"];
 
 /**
@@ -19,8 +19,8 @@ const INSTALLMENT_NAMES = ["Advance", "Milestone 2", "Milestone 3", "Final payme
  * server (commissionPaise), but only the server credits real commission — from verified payments.
  */
 export default function CommissionCalculator({ percent }: { percent: number }) {
-  const [value, setValue] = useState(40_000);
-  const [draft, setDraft] = useState("40000");
+  const [value, setValue] = useState(15_000);
+  const [draft, setDraft] = useState("15000");
   const [planId, setPlanId] = useState("40-30-30");
   const [perMonth, setPerMonth] = useState(2);
 

@@ -1,3 +1,4 @@
+import {offers,money} from "../data/offers";
 import { useMemo, useState } from "react";
 import { useContent } from "../lib/content";
 import { useRouter } from "../lib/router";
@@ -40,15 +41,18 @@ export default function Estimator() {
     const extraWeeks = config.sizeWeeks[size] ?? 0;
     const w: [number, number] = [type.weeks[0] + extraWeeks, type.weeks[1] + extraWeeks + (extras.size > 2 ? 1 : 0)];
     return {
-      low: subtotal,
-      high: subtotal * 1.35,
+      low: Math.min(25000, Math.max(7000, Math.round(subtotal))),
+      high: Math.min(25000, Math.max(7000, Math.round(subtotal))),
       weeks: (rush ? w.map((x) => Math.max(1, Math.round(x * 0.7))) : w) as [number, number],
     };
   }, [type, size, extras, rush, availableExtras, config]);
 
   if (!type) return null;
 
+  const offer = offers.find(o=>o.title===type.service);
+  const tier = offer?.plans[size];
   const sendToBrief = () => {
+    if(tier) {navigate("/contact?offer="+tier.key);return;}
     const chosen = availableExtras.filter((e) => extras.has(e.id)).map((e) => e.label);
     saveBriefDraft({
       service: type.service,
@@ -56,10 +60,10 @@ export default function Estimator() {
       timeline: rush ? advanced.timelineOptions[0] : advanced.timelineOptions[1],
       source: "estimator",
       details:
-        `Estimator request — ${type.label} (${type.sizes[size]}).\n` +
+        `Estimator request — ${type.label} · ${["Launch", "Growth", "Complete"][size]} (${type.sizes[size]}).\n` +
         (chosen.length ? `Add-ons: ${chosen.join(", ")}.\n` : "") +
         (rush ? "Priority / fast-track requested.\n" : "") +
-        `Ballpark seen on site: ${formatINR(low)} – ${formatINR(high)}.`,
+        `Estimated project fee: ${formatINR(low)}. Please confirm agreed scope.`,
     });
     track("estimator_quote", { type: type.id, size, extras: chosen.length, rush });
     navigate("/contact");
@@ -79,7 +83,7 @@ export default function Estimator() {
                 type="button"
                 aria-pressed={typeId === t.id}
                 onClick={() => {
-                  setTypeId(t.id);
+                  setTypeId(t.id); setRush(false);
                   setSize(0);
                   setExtras(new Set());
                 }}
@@ -92,17 +96,18 @@ export default function Estimator() {
           </div>
 
           <p className="label mt-8">
-            <span className="text-gold-400">02</span> · How big?
+            <span className="text-gold-400">02</span> · {offer ? "Choose a plan" : "Choose a project tier"}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {type.sizes.map((label, i) => (
-              <button key={label} type="button" aria-pressed={size === i} onClick={() => setSize(i)} className="choice justify-between px-4 py-3">
+              <button key={label} type="button" aria-pressed={size === i} onClick={() => setSize(i)} className="choice flex-wrap justify-between px-4 py-3">
                 <span className="text-[13px] font-medium">{label}</span>
-                <span className="font-mono text-[10.5px] text-smoke">{["S", "M", "L"][i]}</span>
+                <span className="font-mono text-[10.5px] text-smoke">{tier ? money(offer!.plans[i].price) : `${["Launch", "Growth", "Complete"][i]} · ${formatINR(Math.min(25000, Math.max(7000, Math.round(type.base * (config.sizeMultipliers[i] ?? 1)))))}`}</span>
               </button>
             ))}
           </div>
 
+          {tier && <ul className="wx-benefits">{tier.features.map(f=><li key={f}><Icon name="check" className="size-4 shrink-0 text-gold-300"/>{f}</li>)}</ul>}
           {availableExtras.length > 0 && (
             <>
               <p className="label mt-8">
@@ -130,31 +135,36 @@ export default function Estimator() {
             </>
           )}
 
-          <button type="button" aria-pressed={rush} onClick={() => setRush((v) => !v)} className="choice mt-7 w-full justify-between px-4 py-3.5">
+          {!tier && <button type="button" aria-pressed={rush} onClick={() => setRush((v) => !v)} className="choice mt-7 w-full justify-between px-4 py-3.5">
             <span className="flex items-center gap-2.5">
               <Icon name="bolt" className="h-4 w-4 text-gold-300" />
               <span className="text-[13px] font-medium">Priority fast-track (+{Math.round((config.rushMultiplier - 1) * 100)}%)</span>
             </span>
             <span className="toggle" data-on={rush} aria-hidden />
-          </button>
+          </button>}
         </div>
 
         <div className="relative flex flex-col justify-between gap-8 bg-gradient-to-b from-gold-400/[0.06] to-transparent p-6 md:p-10">
           <div>
             <p className="label">Estimated investment</p>
             <div className="display mt-4 text-[2.6rem] leading-none text-ivory sm:text-[3.1rem]" aria-live="polite">
-              {formatINR(low)}
+              {formatINR(tier?.price ?? low)}
             </div>
-            <p className="mt-2 text-[13px] text-mist">up to {formatINR(high)} · typical range</p>
+            <p className="mt-2 text-[13px] text-mist">{tier ? (offer?.unit==="month" ? "per month · ad spend separate" : "per invitation · one-time fee") : low === 25000 ? "Maximum project fee · confirm scope" : "Estimated one-time project fee"}</p>
 
+            <p className="mt-4 text-sm leading-relaxed text-sand">
+              {!tier && high === 25000 && "At the project limit we confirm which features fit before work starts. "}
+              {["website","store","webapp"].includes(type.id) && "Includes one standard domain for the first year."}
+              {type.id === "marketing" && "Choose a monthly social media plan. See inclusions above."}
+            </p>
             <dl className="mt-8 space-y-3.5 border-t border-gold-300/10 pt-6 text-[13.5px]">
-              {[
+              {(tier ? tier.features.map(f=>["Included", f]) : [
                 ["Timeline", `${weeks[0]}–${weeks[1]} weeks`],
                 ["Best-fit service", type.service],
                 ["Payment", "Milestones · 40 / 40 / 20"],
                 ["You own", "100% of code & design"],
-              ].map(([k, v]) => (
-                <div key={k} className="flex items-center justify-between gap-4">
+              ]).map(([k, v]) => (
+                <div key={k+v} className="flex items-center justify-between gap-4">
                   <dt className="text-mist">{k}</dt>
                   <dd className="text-right font-semibold text-parchment">{v}</dd>
                 </div>
@@ -166,12 +176,12 @@ export default function Estimator() {
             <Button onClick={sendToBrief} arrow className="w-full">
               Get my exact quote
             </Button>
-            <Button to="/book" variant="line" className="mt-2.5 w-full" track="estimator_book">
+            <Button to={offer ? "/book?topic="+encodeURIComponent(offer.title) : "/book"} variant="line" className="mt-2.5 w-full" track="estimator_book">
               Talk it through on a call
             </Button>
             <p className="mt-5 flex items-start gap-2 text-[11.5px] leading-relaxed text-smoke">
               <Icon name="shield" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-500" />
-              A ballpark to help you plan. Your written quote is fixed-scope — no hidden extras.
+              Estimate for the selected scope. External costs are separate and confirmed before work begins.
             </p>
           </div>
         </div>

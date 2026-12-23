@@ -1,3 +1,4 @@
+import {offers,money} from "../data/offers";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../components/Icons";
 import { StudioStatusPill } from "../components/StudioStatus";
@@ -54,6 +55,9 @@ function ChoiceGroup({ options, value, onChange, label }: { options: string[]; v
   );
 }
 
+import { budgetForAmount } from "../lib/site";
+import { solutions } from "../data/solutions";
+
 export default function Contact() {
   const { settings, advanced, collections } = useContent();
   const { query, navigate } = useRouter();
@@ -64,18 +68,37 @@ export default function Contact() {
   const [prefilled, setPrefilled] = useState(false);
 
   const serviceOptions = useMemo(() => [...collections.services.map((s) => s.title), "Multiple / not sure"], [collections.services]);
-  const budgetOptions = useMemo(() => [...advanced.budgetRanges.map((b) => b.label), advanced.budgetUnsure], [advanced]);
+  const offerForService = offers.find(o=>o.title===form.service);
+  const budgetOptions = offerForService ? [...offerForService.plans.map(t=>money(t.price)+" per "+offerForService.unit),advanced.budgetUnsure] : [...advanced.budgetRanges.map(b=>b.label),advanced.budgetUnsure];
 
   useEffect(() => {
     const draft = readBriefDraft();
     const qs = query.get("service");
-    if (draft) {
+    const guide = solutions.find(s => s.slug === query.get("solution"));
+    const plan = collections.packages.find(p => p.id === query.get("plan"));
+    const offer = offers.find(o=>o.plans.some(p=>p.key===query.get("offer")));
+    const tier = offer?.plans.find(p=>p.key===query.get("offer"));
+    if (offer && tier) {
+      const fee=money(tier.price)+" per "+offer.unit;
+      setForm(f=>({...f,service:offer.title,budget:fee,timeline:offer.unit==="invitation" ? advanced.timelineOptions[0] : f.timeline,details:"I am interested in "+offer.title+" — "+tier.name+" ("+fee+"). "}));
+      setSource("offer_"+tier.key);
+    } else if (plan) {
+      const amount = Number(plan.price.replace(/[^0-9]/g,""));
+      setForm(f => ({...f, service: plan.name + " package", budget: budgetForAmount(advanced, amount),
+        details: f.details || `I'm interested in the ${plan.name} project package (${plan.price}). `}));
+      setSource("package_" + plan.id);
+    } else if (draft && !guide && !qs) {
       setForm((f) => ({ ...f, service: draft.service ?? f.service, budget: draft.budget ?? f.budget, timeline: draft.timeline ?? f.timeline, details: draft.details ?? f.details }));
       setSource(draft.source ?? "estimator");
       setPrefilled(true);
       clearBriefDraft();
+    } else if (guide) {
+      setForm(f => ({...f, service: qs || f.service, details: f.details || guide.name + " — "}));
+      setSource("solution_" + guide.slug);
     } else if (qs) {
-      setForm((f) => ({ ...f, service: qs }));
+      const feature=query.get("feature")?.slice(0,120);
+      const sample=query.get("sample")?.slice(0,80);
+      setForm((f) => ({ ...f, service: qs, details:feature?"I am interested in "+feature+" for my "+qs+" project. ":sample?"I would like a design in the style of "+sample+". ":f.details, timeline:qs==="Digital Invitation Design"?advanced.timelineOptions[0]:f.timeline }));
       setSource("service_page");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,6 +107,18 @@ export default function Contact() {
   const set = (key: keyof FormState, value: string) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+
+  const choose = (service:string,budget:string)=>{
+    const selected=offers.find(o=>o.title===service);
+    const plan=selected?.plans.find(p=>money(p.price)+" per "+selected.unit===budget);
+    const previous=offerForService?.plans.find(p=>money(p.price)+" per "+offerForService.unit===form.budget);
+    const prefix=previous?"I am interested in "+form.service+" — "+previous.name+" ("+form.budget+"). ":"";
+    const notes=prefix && form.details.startsWith(prefix)?form.details.slice(prefix.length):form.details;
+    set("service",service);
+    set("budget",budget);
+    set("details",plan?"I am interested in "+service+" — "+plan.name+" ("+budget+"). "+notes:notes);
+    if(plan || source.startsWith("offer_"))setSource(plan?"offer_"+plan.key:"contact");
   };
 
   const validate = () => {
@@ -108,7 +143,7 @@ export default function Contact() {
       else setErrors({ details: res.error ?? "Something went wrong. Please email us directly." });
       return;
     }
-    track("enquiry_submitted", { service: form.service, budget: form.budget, source });
+    if (!res.offline) track("enquiry_submitted", { service: form.service, budget: form.budget, source });
     const confirmation = {
       kind: "enquiry" as const,
       reference: res.data?.reference ?? "",
@@ -195,10 +230,11 @@ export default function Contact() {
                   </p>
                   <div className="mt-5 space-y-7">
                     <Field label="What do you need?" required error={errors.service}>
-                      <ChoiceGroup label="Service" options={serviceOptions.includes(form.service) || !form.service ? serviceOptions : [form.service, ...serviceOptions]} value={form.service} onChange={(v) => set("service", v)} />
+                      <ChoiceGroup label="Service" options={serviceOptions.includes(form.service) || !form.service ? serviceOptions : [form.service, ...serviceOptions]} value={form.service} onChange={(v) => { if(v!==form.service) choose(v,""); }} />
                     </Field>
                     <Field label="Budget range" required error={errors.budget}>
-                      <ChoiceGroup label="Budget" options={budgetOptions} value={form.budget} onChange={(v) => set("budget", v)} />
+                      <ChoiceGroup label="Budget" options={budgetOptions} value={form.budget} onChange={(v) => choose(form.service,v)} />
+                      {offerForService?.plans.filter(p=>money(p.price)+" per "+offerForService.unit===form.budget).map(p=><div key={p.key} className="wx-receipt" aria-live="polite"><strong>{p.name} · {form.budget}</strong><p>{p.features.join(" · ")}</p></div>)}
                     </Field>
                     <Field label="Ideal start">
                       <ChoiceGroup label="Timeline" options={advanced.timelineOptions} value={form.timeline} onChange={(v) => set("timeline", v)} />

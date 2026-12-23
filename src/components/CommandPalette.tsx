@@ -1,5 +1,6 @@
+import { solutions } from "../data/solutions";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { scrollToId, useRouter } from "../lib/router";
+import { useRouter } from "../lib/router";
 import { useContent } from "../lib/content";
 import { navLinks, whatsappLink } from "../lib/site";
 import { Icon } from "./Icons";
@@ -47,6 +48,7 @@ export default function CommandPalette() {
   }, [open]);
 
   const commands = useMemo<Command[]>(() => {
+    if (!open) return [];
     const go = (to: string) => () => {
       navigate(to);
       setOpen(false);
@@ -66,11 +68,12 @@ export default function CommandPalette() {
         icon: "rupee",
         keywords: "price quote budget calculator",
         run: () => {
-          navigate("/pricing");
+          navigate("/pricing#estimator");
           setOpen(false);
-          setTimeout(() => scrollToId("estimator"), 160);
+
         },
       },
+      ...solutions.map(s=>({id:"guide-"+s.slug,label:s.name,hint:"Project guide",icon:"book",keywords:s.description,run:go("/solutions/"+s.slug)})),
       ...collections.services.map((s) => ({ id: `svc-${s.id}`, label: s.title, hint: "Service", icon: s.icon, keywords: s.tagline, run: go(`/services/${s.id}`) })),
       ...collections.projects.map((p) => ({ id: `work-${p.id}`, label: p.title, hint: "Case study", icon: "diamond", keywords: `${p.category} ${p.subtitle} ${p.stack.join(" ")}`, run: go(`/work/${p.id}`) })),
       ...collections.insights.map((a) => ({ id: `ins-${a.id}`, label: a.title, hint: "Insight", icon: "book", keywords: a.category, run: go(`/insights/${a.id}`) })),
@@ -97,7 +100,7 @@ export default function CommandPalette() {
         },
       },
     ];
-  }, [navigate, collections, settings]);
+  }, [open, navigate, collections, settings]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

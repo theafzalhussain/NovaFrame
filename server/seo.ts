@@ -1,3 +1,4 @@
+import {offers,money} from "../src/data/offers.js";
 /**
  * Server-rendered SEO
  * -------------------
@@ -16,8 +17,13 @@
  * `/sitemap.xml` and `/robots.txt` are generated from the live database, so a new case
  * study or article is listed the moment it is published.
  */
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { solutions } from "../src/data/solutions.js";
+import SolutionPage from "../src/pages/Solution.js";
 import fs from "node:fs";
 import path from "node:path";
+import type { Collections } from "../src/data/types.js";
 import { getSiteContent } from "./content.js";
 import { canonicalPath, isIndexable, resolveMeta, sitemapEntries, type PageMeta } from "../src/lib/seo.js";
 
@@ -70,8 +76,38 @@ export function originFor(req: { headers: Record<string, unknown>; protocol?: st
 /* ------------------------------------------------------------------ */
 /* HTML template                                                      */
 /* ------------------------------------------------------------------ */
-type Template = { head: string; tail: string; whole: string; mtimeMs: number } | null;
+type Template = { head: string; tail: string; whole: string; mtimeMs: number; preloads: Map<string, string> } | null;
 let template: Template = null;
+
+// Start only the requested public page alongside the entry bundle. Vite's
+// manifest changes with each build and is read once per HTML template.
+function routePreloads(indexPath: string, html: string) {
+  const links = new Map<string, string>();
+  const manifestPath = path.join(path.dirname(indexPath), ".vite", "manifest.json");
+  if (!fs.existsSync(manifestPath)) return links;
+  try {
+    const manifest: Record<string, { file: string; imports?: string[] }> = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const main = manifest["index.html"];
+    if (!main || !html.includes(`"/${main.file}"`)) return links;
+    const pages = {
+      services: "Services", "services/detail": "CapabilityDetail", work: "Portfolio", "work/detail": "CaseStudy",
+      insights: "Insights", "insights/detail": "Insights", pricing: "Pricing", studio: "About", "tech-stack": "TechStack",
+      contact: "Contact", book: "BookCall", earn: "Earn", privacy: "Legal", terms: "Legal", sitemap: "Sitemap",
+    };
+    for (const [route, name] of Object.entries(pages)) {
+      const entry = manifest[`src/pages/${name}.tsx`];
+      if (!entry) continue;
+      const chunks = [entry, ...(entry.imports ?? []).map(key => manifest[key])];
+      const tags = chunks
+        .filter(chunk => chunk?.file.endsWith(".js") && !html.includes(`"/${chunk.file}"`))
+        .map(chunk => `<link rel="modulepreload" crossorigin href="/${esc(chunk.file)}">`);
+      links.set(route, tags.join(""));
+    }
+  } catch {
+    // During a rolling build a missing manifest leaves regular lazy loading intact.
+  }
+  return links;
+}
 
 /**
  * Loads `dist/index.html` and splits it at the markers so each request only has to
@@ -97,13 +133,14 @@ function loadTemplate(indexPath: string): Template {
   const end = html.indexOf(MARKER_END);
   if (start === -1 || end === -1 || end < start) {
     console.warn(`[seo] ${path.basename(indexPath)} has no ${MARKER_START} / ${MARKER_END} markers — serving it unchanged.`);
-    template = { head: "", tail: "", whole: html, mtimeMs };
+    template = { head: "", tail: "", whole: html, mtimeMs, preloads: new Map() };
     return template;
   }
   template = {
     head: html.slice(0, start),
     tail: html.slice(end + MARKER_END.length),
     whole: html,
+    preloads: routePreloads(indexPath, html),
     mtimeMs,
   };
   return template;
@@ -145,16 +182,39 @@ export function metaTags(meta: PageMeta): string {
   return tags.join("\n    ");
 }
 
+// Use the published CMS records for readers without JavaScript.
+function readableDetail(pathname: string, data: Collections): string {
+  const [section, id] = canonicalPath(pathname).slice(1).split("/");
+  const paragraph = (s: string) => s ? `<p>${esc(s)}</p>` : "";
+  const heading = (s: string) => s ? `<h2>${esc(s)}</h2>` : "";
+  const tiers = offers.filter(o=>section==="pricing" || (section==="services" && o.id===id)).map(o=>heading(o.title)+paragraph(o.note)+o.plans.map(t=>paragraph(t.name+" "+money(t.price)+" per "+o.unit+" · "+t.features.join(". "))).join("")).join("");
+  if (section === "pricing") return tiers + data.packages.map(p => heading(p.name + " " + p.price) + paragraph(p.desc) + paragraph(p.features.join(". "))).join("") + paragraph("Hosting outside Complete, renewals, premium domains, ad spend, applicable GST and third-party fees are separate.");
+  if (section === "services" && id) {
+    const service = data.services.find(s => s.id === id);
+    if (service) return paragraph(service.tagline) + paragraph(service.short) + tiers + paragraph("From " + service.startingAt + " · " + service.timeline) + paragraph(service.deliverable) + [...service.items,...(service.questions??[])].map(item => heading(item.title) + paragraph(item.desc)).join("");
+  }
+  if (section === "insights" && id) {
+    const article = data.insights.find(a => a.id === id);
+    if (article) return article.body.map(b => heading(b.heading || "") + b.paragraphs.map(paragraph).join("") +
+      (b.list?.length ? `<ul>${b.list.map(li => `<li>${esc(li)}</li>`).join("")}</ul>` : "")).join("");
+  }
+  if (section === "work" && id) {
+    const project = data.projects.find(p => p.id === id);
+    if (project) return paragraph(project.problem) + paragraph(project.solution);
+  }
+  return "";
+}
+
 /**
  * A text-and-links summary for crawlers that never execute JavaScript. Inside `<noscript>`,
  * so a normal visitor never sees it and it cannot flash before React renders.
  */
-function noscriptBlock(meta: PageMeta, links: { label: string; path: string }[]): string {
+function noscriptBlock(meta: PageMeta, detail: string, links: { label: string; path: string }[]): string {
   const crumbs = meta.breadcrumbs.map((c) => `<a href="${esc(c.path)}">${esc(c.name)}</a>`).join(" / ");
   const nav = links.map((l) => `<li><a href="${esc(l.path)}">${esc(l.label)}</a></li>`).join("");
   return `<noscript><div><nav>${crumbs}</nav><h1>${esc(meta.heading)}</h1><p>${esc(
     meta.description,
-  )}</p><nav><ul>${nav}</ul></nav></div></noscript>`;
+  )}</p>${detail}<nav><ul>${nav}</ul></nav></div></noscript>`;
 }
 
 /**
@@ -174,8 +234,19 @@ export async function renderHtml(
   if (!tpl) return null;
   if (!tpl.head && !tpl.tail) return { html: tpl.whole, status: 200 };
 
-  const { content } = await getSiteContent();
+  const { content, etag } = await getSiteContent();
   const meta = resolveMeta({ path: pathname, content, origin });
+  const [, section, slug] = meta.path.split("/");
+  const preload = meta.found ? tpl.preloads.get(section + (slug ? "/detail" : "")) : "";
+  // A revalidated HTML response can also validate the browser's public CMS cache.
+  const head = tpl.head + (preload ?? "") + metaTags(meta) + `<meta name="wx-content-etag" content="${esc(etag)}">`;
+
+  const solution = solutions.find(item => meta.path === "/solutions/" + item.slug);
+  if (solution) {
+    const contentHtml = renderToStaticMarkup(createElement(SolutionPage, {page:solution,content}));
+    const tail = tpl.tail.replace('<div id="root"></div>', () => '<div id="root">' + contentHtml + '</div>');
+    return {html:head + tail, status:200};
+  }
 
   // The handful of links worth exposing to a crawler on every page.
   const links = [
@@ -186,11 +257,21 @@ export async function renderHtml(
     { label: "Insights", path: "/insights" },
     { label: "Contact", path: "/contact" },
     ...content.collections.services.slice(0, 8).map((s) => ({ label: s.title, path: `/services/${s.id}` })),
-    ...content.collections.projects.slice(0, 8).map((p) => ({ label: p.title, path: `/work/${p.id}` })),
+    { label: "Book a call", path: "/book" },
+    ...solutions.map(item => ({ label:item.name,path:"/solutions/"+item.slug })),
+    { label: "All pages", path: "/sitemap" },
+    ...content.collections.insights.map(a => ({ label: a.title, path: `/insights/${a.id}` })),
+    ...content.collections.projects.map((p) => ({ label: p.title, path: `/work/${p.id}` })),
   ];
 
-  const body = tpl.tail.replace("</body>", `${noscriptBlock(meta, links)}</body>`);
-  return { html: `${tpl.head}${metaTags(meta)}${body}`, status: meta.found ? 200 : 404 };
+  const body = tpl.tail.replace("</body>", () => `${noscriptBlock(meta, meta.found ? readableDetail(pathname, content.collections) : "", links)}</body>`);
+  // Keep a published detail page from briefly becoming a 404 on a cold client.
+  const key = section === "work" ? "projects" : section === "services" ? "services" : section === "insights" ? "insights" : null;
+  const item = meta.found && key && slug ? content.collections[key].find(r => r.id === slug) : null;
+  const { hero, stats, announcement } = content.settings;
+  const record = item ? { key, item } : meta.path === "/" ? { hero, stats, announcement } : null;
+  const seed = record ? `<script type="application/json" id="wx-record">${escJsonLd(JSON.stringify(record))}</script>` : "";
+  return { html: head + seed + body, status: meta.found ? 200 : 404 };
 }
 
 /* ------------------------------------------------------------------ */
@@ -204,9 +285,8 @@ function w3cDate(value?: string): string | undefined {
 }
 
 export async function buildSitemap(origin: string): Promise<string> {
-  const { content, version, updatedAt } = await getSiteContent();
-  const fallback = w3cDate(version);
-  const entries = sitemapEntries(content, origin, fallback);
+  const { content, updatedAt } = await getSiteContent();
+  const entries = sitemapEntries(content, origin);
 
   const urls = entries
     .map((entry) => {
@@ -216,7 +296,7 @@ export async function buildSitemap(origin: string): Promise<string> {
       const [, collection, id] = slug.split("/");
       const map =
         collection === "work" ? updatedAt.projects : collection === "services" ? updatedAt.services : collection === "insights" ? updatedAt.insights : undefined;
-      const lastmod = w3cDate(id && map ? map[id] : undefined) ?? entry.lastmod ?? fallback;
+      const lastmod = w3cDate(id && map ? map[id] : undefined) ?? entry.lastmod;
       return [
         "  <url>",
         `    <loc>${esc(entry.loc)}</loc>`,

@@ -3,6 +3,7 @@ import { Link, useRouter } from "../lib/router";
 import { useContent } from "../lib/content";
 import { availabilityLabel, isActivePath, navLinks, whatsappLink } from "../lib/site";
 import { track } from "../lib/api";
+import { watchScroll } from "../lib/scroll";
 import { Logo } from "./Brand";
 import { Icon } from "./Icons";
 import { StatusDot, useStudioStatus } from "./StudioStatus";
@@ -36,29 +37,18 @@ export default function Navbar() {
   const showAnnounce = settings.announcement.enabled && settings.announcement.text && !announceHidden && !open;
 
   useEffect(() => {
-    // The progress bar is written straight to the DOM once per frame. Keeping it in React state
-    // re-rendered the whole navbar on every scroll event, which made scrolling and taps lag on phones.
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const y = window.scrollY;
-      setScrolled(y > 24); // no re-render unless it flips
-      const max = document.documentElement.scrollHeight - window.innerHeight;
+    let last: boolean | undefined;
+    const nativeProgress = CSS.supports("animation-timeline: scroll(root)");
+    return watchScroll((y, max) => {
+      if (last !== (y > 24)) {
+        last = y > 24;
+        setScrolled(last);
+      }
+      if (nativeProgress) return;
       const p = max > 0 ? Math.min(y / max, 1) : 0;
       if (progressRef.current) progressRef.current.style.transform = `scaleX(${p})`;
       if (capsuleProgressRef.current) capsuleProgressRef.current.style.transform = `scaleX(${p})`;
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    };
+    });
   }, []);
 
   useEffect(() => {
@@ -182,7 +172,7 @@ export default function Navbar() {
           </span>
           <Logo />
 
-          <div ref={linksRef} onPointerMove={moveHover} onPointerLeave={hideHover} className="relative hidden items-center gap-1 lg:flex">
+          <div ref={linksRef} onPointerOver={moveHover} onPointerLeave={hideHover} className="relative hidden items-center gap-1 lg:flex">
             <span ref={hoverRef} aria-hidden className="nav-hover" />
             {/* Services menu: opens on mouse hover or click. Touch only toggles on tap — a touch
                 "hover" followed by the click used to open and immediately close it again. */}
@@ -222,7 +212,7 @@ export default function Navbar() {
                   mega ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0",
                 )}
               >
-                <div className="lux-panel relative grid grid-cols-[1fr_250px] overflow-hidden rounded-[24px]">
+                <div className="lux-panel relative grid grid-cols-[1fr_250px] max-h-[calc(100dvh-145px)] overflow-y-auto rounded-[24px]">
                   <span aria-hidden className="pointer-events-none absolute inset-x-[12%] top-0 h-px bg-gradient-to-r from-transparent via-gold-300/60 to-transparent" />
                   <div className="grid grid-cols-2 gap-1 p-3">
                     {services.map((s) => (
@@ -379,7 +369,7 @@ export default function Navbar() {
       {/* Mobile menu (sits under the bar; the bar stays on top so its close button is always tappable) */}
       <div
         className={cn(
-          "fixed inset-x-0 top-[76px] bottom-0 z-[1] overflow-y-auto overscroll-contain bg-ink-950 bg-[radial-gradient(ellipse_90%_45%_at_85%_0%,rgb(212_173_102/0.12),transparent_70%)] transition-[opacity,visibility] duration-500 lg:hidden",
+          "fixed inset-x-0 top-[76px] bottom-0 z-[1] overflow-y-auto overscroll-contain bg-ink-950 bg-[radial-gradient(ellipse_90%_45%_at_85%_0%,rgb(212_173_102/0.12),transparent_70%)] transition-[opacity,visibility] duration-300 lg:hidden",
           open ? "visible opacity-100" : "invisible opacity-0",
         )}
       >
@@ -392,14 +382,18 @@ export default function Navbar() {
                 to={link.to}
                 className={cn(
                   "display flex items-baseline justify-between border-b border-gold-300/[0.08] py-4 text-[2rem] leading-none transition-colors",
+                  open && "page-enter",
                   isActivePath(path, link.to) ? "text-gold-200" : "text-ivory hover:text-gold-200",
                 )}
-                style={{ transitionDelay: open ? `${i * 30}ms` : "0ms" }}
+                style={{ animationDelay: `${i * 16}ms` }}
               >
                 {link.label}
                 <span className="font-mono text-[11px] text-smoke">0{i + 1}</span>
               </Link>
             ))}
+          </div>
+          <div className="wx-shortcuts">
+            {services.map(s=><Link key={s.id} to={"/services/"+s.id}><Icon name={s.icon} className="size-4"/>{s.title}<Icon name="arrow-up-right" className="size-4"/></Link>)}
           </div>
           <div className="mt-8 grid grid-cols-2 gap-3">
             <Link to="/book" className="btn btn-gold">

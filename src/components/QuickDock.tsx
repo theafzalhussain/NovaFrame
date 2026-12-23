@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "../lib/router";
 import { useSettings } from "../lib/content";
 import { track } from "../lib/api";
+import { watchScroll } from "../lib/scroll";
 import { phoneHref, whatsappLink } from "../lib/site";
 import { BrandMark } from "./Brand";
 import { Icon } from "./Icons";
@@ -20,24 +21,13 @@ export default function QuickDock() {
 
   useEffect(() => {
     // Show after the hero; step aside near the footer, which has every contact option.
-    // rAF-throttled: at most one check per frame instead of one per scroll event.
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 760;
-      setVisible(window.scrollY > 520 && !nearBottom);
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    };
+    let last: boolean | undefined;
+    return watchScroll((top, max) => {
+      const show = top > 520 && top < max - 760;
+      if (last === show) return;
+      last = show;
+      setVisible(show);
+    });
   }, []);
 
   useEffect(() => {

@@ -1,3 +1,5 @@
+import { GuideCards } from "../components/GuideCards";
+import { solutions } from "../data/solutions";
 import { Icon } from "../components/Icons";
 import { Button, IconTile, PageHero, Reveal, SectionHeading } from "../components/ui";
 import { useContent } from "../lib/content";
@@ -14,21 +16,21 @@ export default function Services() {
         eyebrow="Services"
         title="Everything your business needs online —"
         highlight="under one roof."
-        description="Websites, web apps, backends, apps, design, SEO and video — scoped in writing, priced per milestone and delivered by the person you speak to."
+        description="Web design, development, mobile apps, SEO, digital marketing, video production and digital invitations — scoped in writing, priced per milestone and delivered by the person you speak to."
         aside={
           <div className="lux-card p-6">
             <p className="label">Jump to</p>
             <ul className="mt-4 space-y-1">
               {services.map((s, i) => (
                 <li key={s.id}>
-                  <a
-                    href={`#svc-${s.id}`}
+                  <Link
+                    to={`#svc-${s.id}`}
                     className="group flex items-center gap-3 rounded-xl px-2 py-2 text-[14px] text-sand transition hover:bg-gold-300/[0.05] hover:text-ivory"
                   >
                     <span className="font-mono text-[10.5px] text-gold-500">{String(i + 1).padStart(2, "0")}</span>
                     <span className="flex-1">{s.title}</span>
                     <Icon name="arrow-down" className="h-3.5 w-3.5 text-smoke transition group-hover:text-gold-300" />
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -42,6 +44,10 @@ export default function Services() {
           See pricing
         </Button>
       </PageHero>
+      <section className="shell mb-10">
+        <h2 className="display text-3xl">What are you planning?</h2>
+        <GuideCards items={solutions}/>
+      </section>
 
       <section className="pb-20">
         <div className="shell space-y-6">
@@ -57,10 +63,10 @@ export default function Services() {
                     <h2 className="display mt-8 text-[2.3rem] leading-tight md:text-[2.8rem]">{s.title}</h2>
                     <p className="mt-2 text-[15px] font-medium text-gold-300/85">{s.tagline}</p>
                     <p className="mt-5 text-[15.5px] leading-relaxed text-mist">{s.short}</p>
-                    <dl className="mt-8 grid grid-cols-3 gap-4 border-y border-gold-300/10 py-6">
+                    <dl className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3 border-y border-gold-300/10 py-6">
                       <div>
                         <dt className="label">From</dt>
-                        <dd className="display mt-2 text-[1.35rem] text-gold">{s.startingAt}</dd>
+                        <dd className="display mt-2 text-[1.35rem] text-gold break-words">{s.startingAt}</dd>
                       </div>
                       <div>
                         <dt className="label">Timeline</dt>

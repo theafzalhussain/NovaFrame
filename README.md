@@ -1,3 +1,5 @@
+> **December 2026 release:** See [SEO-RELEASE.md](SEO-RELEASE.md) for existing CMS migration, pricing and verification before deploying.
+
 # WebXstudio — website + CMS
 
 The marketing site and client console for **WebXstudio**, a founder-led product studio in New Delhi.
@@ -156,14 +158,18 @@ HTML — so crawlers and link-preview scrapers, which never run the app's JavaSc
 - **Images** are re-encoded to AVIF and WebP at six widths by `npm run images`, and `<Picture>`
   serves the smallest file that fits the display size with `width`/`height` set to keep layout
   shift at zero. The home page's images went from ~580 kB to ~19 kB.
-- **Site content is cached in memory** and served with a strong ETag, so a repeat visit costs a
-  `304` with no body instead of ~50 kB and ~16 database queries. An admin save invalidates it at once.
-- **three.js** stays out of the main bundle: it is fetched only once the hero is on screen, the page
-  has loaded and gone idle, and only on devices that will render it. Phones get a lighter scene,
-  Data Saver and very low-memory devices get static artwork, and the scene steps its own quality
-  down if it measures frames it cannot deliver.
+- **Site content** loads in one database batch per cache rebuild. On a same-origin Node deployment,
+  the revalidated page carries the public content ETag. A matching browser cache skips the initial
+  `/api/content` request. Tab focus and CMS saves still trigger a refresh.
+- **Navigation** uses Vite's `dist/.vite/manifest.json` to preload the requested public page on Node.
+  Without the manifest, each page still loads on demand. The home page renders the hero and proof
+  strip first while the rest of the catalogue loads separately.
+- **Three.js** loads when the hero is visible and the browser is idle on eligible desktops.
+  Smaller screens use lightweight SVG artwork. Reduced motion disables the decorative animation.
 
 Verify any deployment with `npm run seo:check -- https://your-host`.
+To check the production build's cache headers, route preloads and entry script size, run
+`node scripts/check-performance.mjs http://localhost:4000` with the Node server running.
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | — | Enables online payments. `rzp_test_…` keys = test mode, `rzp_live_…` = real money |
 | `PAYMENT_CURRENCY` | `INR` | Currency for Razorpay orders |
 | `RAZORPAY_WEBHOOK_SECRET` | — | Optional. Enables `POST /api/payments/webhook` (see below) |

@@ -2,9 +2,7 @@
  * Cached site content
  * -------------------
  * `GET /api/content` returns the entire public site — settings, advanced config and all
- * thirteen collections. Assembling it costs ~16 queries and as many JSON parses, and the
- * browser asks for it on every page load *and* every time a tab regains focus. In Turso
- * mode each of those queries is a network round-trip.
+ * thirteen collections. Cold reads are batched so a remote database only needs one trip.
  *
  * So it is assembled once and held in memory. Freshness is handled on two levels:
  *
@@ -20,14 +18,13 @@
 import crypto from "node:crypto";
 import {
   COLLECTION_NAMES,
+  type SiteSettings,
   type AdvancedSettings,
-  type CollectionName,
   type Collections,
   type SiteContent,
-  type SiteSettings,
 } from "../src/data/types.js";
 import { defaultContent } from "../src/data/defaults.js";
-import { contentQ, dataRevision, parseRow, readSetting } from "./db.js";
+import { contentQ, dataRevision, isCollection, parseRow } from "./db.js";
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -73,37 +70,26 @@ async function build(): Promise<ContentSnapshot> {
   // sees a revision mismatch and rebuilds rather than caching a half-old snapshot.
   const revision = dataRevision();
 
+  const { rows, site, advanced, version } = await contentQ.publicSnapshot();
   const collections = {} as Collections;
   const updatedAt: Record<string, Record<string, string>> = {};
-
-  await Promise.all(
-    COLLECTION_NAMES.map(async (name: CollectionName) => {
-      const rows = await contentQ.listPublished(name);
-      const items: unknown[] = [];
-      const stamps: Record<string, string> = {};
-      for (const row of rows) {
-        const parsed = parseRow(row);
-        items.push(parsed.data);
-        stamps[parsed.id] = parsed.updatedAt;
-      }
-      (collections as Record<string, unknown>)[name] = items;
-      updatedAt[name] = stamps;
-    }),
-  );
-
-  const [storedSite, storedAdvanced, last] = await Promise.all([
-    readSetting<SiteSettings>("site"),
-    readSetting<AdvancedSettings>("advanced"),
-    contentQ.lastUpdate(),
-  ]);
+  for (const name of COLLECTION_NAMES) {
+    collections[name] = [];
+    updatedAt[name] = {};
+  }
+  for (const row of rows) {
+    if (!isCollection(row.collection)) continue;
+    const { data, id, updatedAt: stamp } = parseRow(row);
+    (collections[row.collection] as unknown[]).push(data);
+    updatedAt[row.collection][id] = stamp;
+  }
 
   const content: SiteContent = {
-    settings: deepMerge(defaultContent.settings, storedSite),
-    advanced: deepMerge(defaultContent.advanced, storedAdvanced),
+    settings: deepMerge(defaultContent.settings, site),
+    advanced: deepMerge(defaultContent.advanced, advanced),
     collections,
   };
 
-  const version = last?.t ?? "";
   // Serialized once, here, in the exact shape `GET /api/content` returns, so serving a
   // request is a string write and the ETag is a true validator for those bytes.
   const body = JSON.stringify({
@@ -125,14 +111,14 @@ async function build(): Promise<ContentSnapshot> {
 }
 
 /** The current site content, from memory whenever it is known to be current. */
-export async function getSiteContent(): Promise<ContentSnapshot> {
+async function verifyOrBuild(): Promise<ContentSnapshot> {
   const cached = snapshot;
   if (cached && snapshotRevision === dataRevision()) {
     if (Date.now() - verifiedAt < VERIFY_TTL_MS) return cached;
     // Past the window: one cheap query confirms nothing changed elsewhere.
     try {
       const last = await contentQ.lastUpdate();
-      if ((last?.t ?? "") === cached.version) {
+      if ((last?.t ?? "") === cached.version && snapshotRevision === dataRevision()) {
         verifiedAt = Date.now();
         return cached;
       }
@@ -142,13 +128,21 @@ export async function getSiteContent(): Promise<ContentSnapshot> {
       return cached;
     }
   }
-  // Collapse concurrent misses into a single rebuild.
-  if (!building) {
-    building = build().finally(() => {
-      building = null;
-    });
-  }
-  return building;
+  return build();
+}
+
+/** Share version checks as well as rebuilds, up to the next CMS write. */
+let buildingRevision = -1;
+export function getSiteContent(): Promise<ContentSnapshot> {
+  const revision = dataRevision();
+  if (snapshot && snapshotRevision === revision && Date.now() - verifiedAt < VERIFY_TTL_MS) return Promise.resolve(snapshot);
+  if (building && buildingRevision === revision) return building;
+  buildingRevision = revision;
+  const pending = verifyOrBuild().finally(() => {
+    if (building === pending) building = null;
+  });
+  building = pending;
+  return pending;
 }
 
 export const siteSettings = async (): Promise<SiteSettings> => (await getSiteContent()).content.settings;

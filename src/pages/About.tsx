@@ -1,4 +1,5 @@
 import { Seal } from "../components/Brand";
+import { usePauseOffscreen } from "../lib/onscreen";
 import { Icon } from "../components/Icons";
 import Picture from "../components/Picture";
 import { Button, Diamond, IconTile, PageHero, Reveal, SectionHeading } from "../components/ui";
@@ -210,6 +211,7 @@ function TeamProfile({ member, index }: { member: TeamMember; index: number }) {
 }
 
 export default function About() {
+  const founderVisible = usePauseOffscreen();
   const { collections, settings } = useContent();
   const [founder, ...others] = collections.team;
   const live = collections.projects.filter((p) => p.liveUrl).length;
@@ -280,7 +282,7 @@ export default function About() {
 
       {/* Founder */}
       {founder ? (
-        <section className="relative py-24 md:py-32">
+        <section ref={founderVisible} className="relative py-24 md:py-32">
           <div className="shell grid items-start gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
             <Reveal>
               <div className="relative mx-auto w-full max-w-[460px] lg:self-start">

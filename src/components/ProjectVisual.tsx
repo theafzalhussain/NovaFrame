@@ -43,7 +43,7 @@ function Terminal({ project, compact }: { project: Project; compact?: boolean })
           {lines.map((line, i) => {
             const isAgent = /^saarthi|^agent|^ai/i.test(line.trim());
             return (
-              <p key={i} className={cn("whitespace-pre-wrap", isAgent ? "text-gold-200" : "text-sand")} style={{ animation: `fade-up 0.6s ${0.15 * i}s both` }}>
+              <p key={i} className={cn("terminal-line whitespace-pre-wrap", isAgent ? "text-gold-200" : "text-sand")} style={{ animation: `fade-up 0.6s ${0.15 * i}s backwards` }}>
                 {line}
               </p>
             );

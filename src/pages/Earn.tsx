@@ -20,7 +20,7 @@ export default function EarnPage() {
   }, []);
 
   const pct = program.commissionPercent;
-  const example = splitInstallments(40_000 * 100, [40, 30, 30]).map((p) => commissionPaise(p, pct) / 100);
+  const example = splitInstallments(20_000 * 100, [40, 30, 30]).map((p) => commissionPaise(p, pct) / 100);
   const steps = [
     { icon: "user", title: "Register in 2 minutes", desc: "Free to join. You get a Partner ID, a personal referral link and a wallet straight away." },
     { icon: "link", title: "Share your link", desc: "Send it to shop owners, startups, clubs and alumni who need a website, app or online store." },
@@ -34,7 +34,7 @@ export default function EarnPage() {
     },
     {
       q: "How is my commission calculated?",
-      a: `${pct}% of each payment the client actually makes. If a ₹40,000 project is paid in three installments, you earn on each one as it is received. Commission is calculated by our server only from payments we have verified — never from estimates or quotes.`,
+      a: `${pct}% of each payment the client actually makes. If a ₹20,000 project is paid in three installments, you earn on each one as it is received. Commission is calculated by our server only from payments we have verified — never from estimates or quotes.`,
     },
     {
       q: "How does a client count as my referral?",
@@ -230,7 +230,7 @@ export default function EarnPage() {
           <Reveal>
             <SectionHeading index="04" eyebrow="Program rules" title="Clear rules," highlight="paid on time." align="left" />
             <p className="mt-6 max-w-md text-[14px] leading-relaxed text-mist">
-              Example: a {formatINR(40_000)} store paid 40 / 30 / 30 earns you {example.map((v) => formatINR(v)).join(" + ")} ={" "}
+              Example: a {formatINR(20_000)} store paid 40 / 30 / 30 earns you {example.map((v) => formatINR(v)).join(" + ")} ={" "}
               <span className="font-semibold text-gold-200">{formatINR(example.reduce((s, v) => s + v, 0))}</span>.
             </p>
           </Reveal>

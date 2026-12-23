@@ -1,3 +1,4 @@
+import {offers,money} from "../data/offers";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandMark } from "../components/Brand";
 import { Icon } from "../components/Icons";
@@ -14,7 +15,7 @@ import { cn } from "../utils/cn";
 
 export default function BookCallPage() {
   const { settings, advanced, collections } = useContent();
-  const { navigate } = useRouter();
+  const { navigate, query } = useRouter();
   const founder = collections.team[0];
   const days = useMemo(() => upcomingWorkdays(settings, Math.min(Math.max(settings.booking.daysAhead, 3), 12)), [settings]);
   const slots = settings.booking.slots;
@@ -23,7 +24,7 @@ export default function BookCallPage() {
   const [day, setDay] = useState(days[0]?.key ?? "");
   const [time, setTime] = useState("");
   const [taken, setTaken] = useState<Record<string, string[]>>({});
-  const [form, setForm] = useState({ name: "", email: "", phone: "", companyName: "", topic: advanced.bookingTopics[0] ?? "", budget: "", notes: "", website: "" });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", companyName: "", topic: advanced.bookingTopics.find(t=>t===query.get("topic")) ?? advanced.bookingTopics[0] ?? "", budget: "", notes: "", website: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -88,7 +89,7 @@ export default function BookCallPage() {
       }
       return;
     }
-    track("call_booked", { topic: form.topic });
+    if (!res.offline) track("call_booked", { topic: form.topic });
     const confirmation = {
       kind: "booking" as const,
       reference: res.data?.reference ?? "",
@@ -114,7 +115,7 @@ export default function BookCallPage() {
       <div className="grid-lines absolute inset-0 opacity-60" aria-hidden />
       <div className="shell relative grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
         <div>
-          <Reveal>
+          <Reveal immediate>
             <Eyebrow>Free strategy call</Eyebrow>
             <h1 className="display mt-7 text-[2.7rem] leading-[1.02] sm:text-6xl">
               {minutes} minutes that <span className="serif-accent text-gold">save you months.</span>
@@ -249,7 +250,7 @@ export default function BookCallPage() {
                 <label htmlFor="b-topic" className="field-label">
                   Topic
                 </label>
-                <select id="b-topic" className="field mt-2" value={form.topic} onChange={(e) => set("topic", e.target.value)}>
+                <select id="b-topic" className="field mt-2" value={form.topic} onChange={(e) => {set("topic", e.target.value);set("budget","")}}>
                   {advanced.bookingTopics.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
@@ -261,7 +262,7 @@ export default function BookCallPage() {
                 </label>
                 <select id="b-budget" className="field mt-2" value={form.budget} onChange={(e) => set("budget", e.target.value)}>
                   <option value="">To discuss on the call</option>
-                  {advanced.budgetRanges.map((b) => (
+                  {(offers.find(o=>o.title===form.topic)?.plans.map(t=>({label:money(t.price)+" per "+offers.find(o=>o.title===form.topic)?.unit})) ?? advanced.budgetRanges).map((b) => (
                     <option key={b.label}>{b.label}</option>
                   ))}
                 </select>

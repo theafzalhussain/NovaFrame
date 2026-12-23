@@ -12,7 +12,7 @@ import { cn } from "../utils/cn";
 type FormState = { name: string; email: string; phone: string; companyName: string; purpose: string; amount: string; website: string };
 const EMPTY: FormState = { name: "", email: "", phone: "", companyName: "", purpose: "", amount: "", website: "" };
 const PURPOSES = ["Project advance", "Milestone payment", "Final payment", "Maintenance & support", "Consultation"];
-const MAX_AMOUNT = 10_000;
+const MAX_AMOUNT = 25_000;
 
 type Stage = "idle" | "starting" | "checkout" | "verifying";
 

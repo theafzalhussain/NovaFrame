@@ -7,7 +7,7 @@ type Nav = Navigator & { deviceMemory?: number };
 
 /** Which version of the scene this device should get; null = static artwork, no WebGL. */
 function pickQuality(): HeroQuality | null {
-  if (prefersLowData()) return null; // Data Saver / 2G: skip the 3D engine download entirely
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || prefersLowData()) return null; // Data Saver / 2G: skip the 3D engine download entirely
   const memory = (navigator as Nav).deviceMemory ?? 8;
   if (memory <= 2) return null;
   // Phones and small tablets get the static artwork. There the scene sits at 45% opacity behind the
@@ -53,9 +53,8 @@ function StaticArmillary() {
       <circle cx="200" cy="200" r="190" fill="url(#hc-halo)" />
       {rings.map((r, i) => (
         <g key={i} transform={`rotate(${r.rot} 200 200)`}>
-          <ellipse cx="200" cy="200" rx={r.rx} ry={r.ry} fill="none" stroke="url(#hc-gold)" strokeWidth={2.2 - i * 0.5} strokeOpacity={r.o}>
-            <animateTransform attributeName="transform" type="rotate" from="0 200 200" to={i % 2 ? "-360 200 200" : "360 200 200"} dur={`${r.dur}s`} repeatCount="indefinite" />
-          </ellipse>
+          <ellipse cx="200" cy="200" rx={r.rx} ry={r.ry} fill="none" stroke="url(#hc-gold)" strokeWidth={2.2 - i * 0.5} strokeOpacity={r.o}
+            className="hero-ring" style={{ animationDuration: `${r.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }} />
         </g>
       ))}
       <circle cx="200" cy="200" r="86" fill="url(#hc-atmo)" />
@@ -76,7 +75,7 @@ export default function HeroCanvas({ className }: { className?: string }) {
     const mount = mountRef.current;
     if (!mount) return;
     const quality = pickQuality();
-    if (!quality) {
+    if (!quality || typeof IntersectionObserver === "undefined" || typeof ResizeObserver === "undefined") {
       setMode("static");
       return;
     }
@@ -96,23 +95,17 @@ export default function HeroCanvas({ className }: { className?: string }) {
     // On top of that, give the page a few seconds after `load`: the scene compiles shaders and
     // builds geometry in long main-thread tasks, and on a mid-range phone starting it straight
     // after load froze the first taps and pushed Total Blocking Time to several seconds.
-    const SETTLE_MS = quality === "lite" ? 600 : 0;
-    // Fetch the 3D chunk right away (in parallel with the page) so it is ready when the scene starts.
-    const scenePromise = import("./heroScene");
-    scenePromise
-      .then((m) => {
-        if (quality === "full") void m.prewarmEnvironment();
-      })
-      .catch(() => {});
+    const SETTLE_MS = quality === "lite" ? 900 : 350;
+    const mountedAt = performance.now();
     const onInput = () => (lastInput = performance.now());
     const inputs = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
     inputs.forEach((t) => window.addEventListener(t, onInput, { passive: true, capture: true }));
 
     const begin = () => {
-      if (started || cancelled || !visible) return;
+      if (started || cancelled || !visible || document.hidden || !pickQuality()) return;
       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
       const now = performance.now();
-      const wait = Math.max(QUIET_MS - (now - lastInput), (nav?.loadEventEnd || now) + SETTLE_MS - now);
+      const wait = Math.max(QUIET_MS - (now - lastInput), (nav?.loadEventEnd || mountedAt) + SETTLE_MS - now);
       if (wait > 0) {
         window.clearTimeout(retry);
         retry = window.setTimeout(() => (cancelIdle = whenIdle(begin, { afterLoad: false, timeout: 300 })), wait);
@@ -120,31 +113,47 @@ export default function HeroCanvas({ className }: { className?: string }) {
       }
       started = true;
       inputs.forEach((t) => window.removeEventListener(t, onInput, { capture: true }));
-      scenePromise
-        .then(({ createHeroScene }) => {
-          if (cancelled) return;
+      // Test the actual rendering surface before downloading the engine.
+      const canvas = document.createElement("canvas");
+      const lite = quality === "lite";
+      const context = canvas.getContext("webgl2", {
+        alpha:true, antialias:!lite, powerPreference:lite ? "low-power" : "default"
+      });
+      if (!context) { setMode("static"); return; }
+      import("./heroScene")
+        .then(({ createHeroScene, prewarmEnvironment }) => {
+          if (cancelled) { context.getExtension("WEBGL_lose_context")?.loseContext(); return; }
+          if (quality === "full") void prewarmEnvironment();
           cleanup = createHeroScene(mount, {
-            quality,
+            quality, canvas, context,
             reduced,
             onReady: () => !cancelled && setMode("ready"),
             onFail: () => !cancelled && setMode("static"),
           });
         })
-        .catch(() => !cancelled && setMode("static"));
+        .catch(() => {
+          context.getExtension("WEBGL_lose_context")?.loseContext();
+          if (!cancelled) setMode("static");
+        });
     };
 
+    const schedule = () => {
+      if (visible && !started && !document.hidden) {
+        cancelIdle();
+        cancelIdle = whenIdle(begin, { afterLoad: true, timeout: 900 });
+      }
+    };
     const io = new IntersectionObserver((entries) => {
       visible = Boolean(entries[0]?.isIntersecting);
-      if (visible && !started) {
-        cancelIdle();
-        cancelIdle = whenIdle(begin, { afterLoad: false, timeout: 300 });
-      }
+      schedule();
     });
+    document.addEventListener("visibilitychange", schedule);
     io.observe(mount);
 
     return () => {
       cancelled = true;
       io.disconnect();
+      document.removeEventListener("visibilitychange", schedule);
       cancelIdle();
       window.clearTimeout(retry);
       inputs.forEach((t) => window.removeEventListener(t, onInput, { capture: true }));
@@ -153,11 +162,11 @@ export default function HeroCanvas({ className }: { className?: string }) {
   }, []);
 
   return (
-    <div className={cn(className, "relative")} aria-hidden>
-      <div className={cn("absolute inset-0 transition-opacity duration-[1400ms] ease-out", mode === "ready" ? "opacity-0" : "opacity-100")}>
+    <div className={cn(className, "relative")} data-ready={mode === "ready"} aria-hidden>
+      <div className={cn("absolute inset-0 transition-opacity duration-[850ms] ease-out", mode === "ready" ? "opacity-0" : "opacity-100")}>
         <StaticArmillary />
       </div>
-      <div ref={mountRef} className={cn("absolute inset-0 transition-opacity duration-[1400ms] ease-out", mode === "ready" ? "opacity-100" : "opacity-0")} />
+      <div ref={mountRef} className={cn("absolute inset-0 transition-opacity duration-[850ms] ease-out", mode === "ready" ? "opacity-100" : "opacity-0")} />
     </div>
   );
 }

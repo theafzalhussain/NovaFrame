@@ -66,9 +66,10 @@ const expectStatus = (r: Res, status: number) =>
   assert.equal(r.status, status, `expected HTTP ${status}, got ${r.status}: ${JSON.stringify(r.body).slice(0, 300)}`);
 
 async function startServer() {
-  server = spawn(process.execPath, [path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), path.join(root, "server", "index.ts")], {
+  server = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), path.join(root, "server", "index.ts")], {
     cwd: tmp, // no .env here, so nothing from the real environment is loaded
-    env: { ...process.env, ...isolatedEnv },
+    // tsx needs the project's JSX transform even when the test runs in a temp folder.
+    env: { ...process.env, ...isolatedEnv, TSX_TSCONFIG_PATH: path.join(root, "tsconfig.json") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";

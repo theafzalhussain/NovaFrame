@@ -4,10 +4,13 @@ import CommandPalette from "./components/CommandPalette";
 import Footer from "./components/Footer";
 import Navbar from "./components/Navbar";
 import QuickDock from "./components/QuickDock";
+import { revealRef } from "./components/ui";
 import { RouterProvider, useRouter } from "./lib/router";
 import { ContentProvider, useContent } from "./lib/content";
 import { captureReferral, track } from "./lib/api";
-import { prefersLowData, whenIdle } from "./lib/idle";
+import { solutions } from "./data/solutions";
+import SolutionPage from "./pages/Solution";
+import { prefersLowData } from "./lib/idle";
 import { lazyPage } from "./lib/lazyPage";
 import { useSeo } from "./lib/useSeo";
 import type { SiteContent } from "./data/types";
@@ -35,14 +38,27 @@ const Services = lazyPage(() => import("./pages/Services"));
 const Sitemap = lazyPage(() => import("./pages/Sitemap"));
 const TechStack = lazyPage(() => import("./pages/TechStack"));
 
-/** Public pages in rough order of how often visitors open them (the admin console is never prefetched). */
-const PREFETCH = [Services, Portfolio, CaseStudyPage, Pricing, Contact, BookCallPage, About, EarnPage, CapabilityDetail, InsightsPage, TechStack, ConfirmationPage, PayPage, PartnerPortal, LegalPage, Sitemap, NotFoundPage];
+const onIntent = new Map([
+  ["services", Services.preload], ["work", Portfolio.preload], ["pricing", Pricing.preload],
+  ["contact", Contact.preload], ["book", BookCallPage.preload], ["studio", About.preload],
+  ["insights", InsightsPage.preload], ["services/detail", CapabilityDetail.preload],
+  ["work/detail", CaseStudyPage.preload], ["insights/detail", InsightArticle.preload],
+  ["tech-stack", TechStack.preload], ["sitemap", Sitemap.preload], ["earn", EarnPage.preload],
+  ["privacy", LegalPage.preload], ["terms", LegalPage.preload], ["pay", PayPage.preload],
+  ["partner", PartnerPortal.preload], ["confirmation", ConfirmationPage.preload],
+  ["admin", AdminPortal.preload], ["portal", AdminPortal.preload],
+]);
+
+export function warmPage(path: string) {
+  const [, group, slug] = path.split("/");
+  return onIntent.get(group + (slug ? "/detail" : ""))?.().catch(() => {});
+}
 
 /** Shown only if a page's file is still downloading (e.g. first tap on a slow connection). */
 function RouteFallback() {
   return (
-    <div className="grid min-h-[75vh] place-items-center" role="status" aria-label="Loading page">
-      <span className="spinner h-7 w-7" style={{ opacity: 0, animation: "spin 0.8s linear infinite, fade-up 0.3s 0.3s both" }} />
+    <div className="route-loading grid min-h-screen place-items-center" role="status" aria-label="Loading page">
+      <span className="spinner h-7 w-7" />
     </div>
   );
 }
@@ -102,6 +118,10 @@ function resolve(path: string, content: SiteContent): ReactNode {
     return pages[first] ?? <NotFoundPage path={path} />;
   }
 
+  if (first === "solutions") {
+    const page = solutions.find(item => item.slug === second);
+    if (page) return <SolutionPage page={page} content={content} reveal={revealRef} />;
+  }
   if (first === "work" || first === "portfolio") {
     const project = content.collections.projects.find((p) => p.id === second);
     if (project) return <CaseStudyPage project={project} />;
@@ -137,25 +157,23 @@ function Routes() {
     if (!isAdmin) track("page_view");
   }, [path, isAdmin]);
 
-  // Warm up the other pages' code in the background, one file at a time, only while idle.
+  // Only fetch the page the visitor is about to use.
   useEffect(() => {
     if (isAdmin || prefersLowData()) return;
-    const queue = [...PREFETCH];
-    let cancel = () => {};
-    const next = () => {
-      const page = queue.shift();
-      if (!page) return;
-      page
-        .preload()
-        .catch(() => {})
-        .finally(() => {
-          cancel = whenIdle(next, { timeout: 4000, afterLoad: false });
-        });
+    const warm = (event: Event) => {
+      const a = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!a || a.origin !== location.origin || a.pathname === location.pathname) return;
+      warmPage(a.pathname);
     };
-    cancel = whenIdle(next, { timeout: 4000 });
-    return () => cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    document.addEventListener("focusin", warm);
+    document.addEventListener("pointerover", warm, { passive: true });
+    document.addEventListener("pointerdown", warm, { passive: true });
+    return () => {
+      document.removeEventListener("focusin", warm);
+      document.removeEventListener("pointerover", warm);
+      document.removeEventListener("pointerdown", warm);
+    };
+  }, [isAdmin]);
 
   if (isAdmin)
     return (
@@ -182,10 +200,10 @@ function Routes() {
         Skip to content
       </a>
       <Navbar />
-      <main id="main" tabIndex={-1} key={path} className="page-enter relative z-10 flex-1 outline-none">
-        <RouteBoundary>
-          <Suspense fallback={<RouteFallback />}>{node}</Suspense>
-        </RouteBoundary>
+      <main id="main" tabIndex={-1} className="relative z-10 flex-1 outline-none">
+        <Suspense fallback={<RouteFallback />}>
+          <RouteBoundary key={path}>{node}</RouteBoundary>
+        </Suspense>
       </main>
       <Footer />
       <QuickDock />

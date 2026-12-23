@@ -55,22 +55,17 @@ async function loadContent(): Promise<{ content: SiteContent; version?: string; 
   return { content: defaultContent, source: "shipped defaults" };
 }
 
-const { content, version, source } = await loadContent();
+const { content, source } = await loadContent();
 
-const lastmod = (() => {
-  if (!version) return new Date().toISOString();
-  const parsed = new Date(version.includes("T") ? version : `${version.replace(" ", "T")}Z`);
-  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
-})();
-
-const entries = sitemapEntries(content, origin, lastmod);
+// Do not stamp an unchanged page with the deployment time.
+const entries = sitemapEntries(content, origin);
 const xml =
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
   entries
     .map((e) =>
       [
         "  <url>",
-        `    <loc>${e.loc}</loc>`,
+        `    <loc>${e.loc.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}</loc>`,
         e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : "",
         `    <changefreq>${e.changefreq}</changefreq>`,
         `    <priority>${e.priority}</priority>`,

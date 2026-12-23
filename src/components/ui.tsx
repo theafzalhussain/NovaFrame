@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../utils/cn";
 import { Link } from "../lib/router";
 import { track } from "../lib/api";
+import { useSpotlight } from "../lib/spotlight";
 import { usePauseOffscreen } from "../lib/onscreen";
 import { Icon } from "./Icons";
 
@@ -13,10 +14,6 @@ const revealCallbacks = new WeakMap<Element, () => void>();
 let revealObserver: IntersectionObserver | null = null;
 
 function observeReveal(node: Element, onShow: () => void): () => void {
-  if (typeof IntersectionObserver === "undefined") {
-    onShow();
-    return () => {};
-  }
   revealObserver ??= new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -26,7 +23,7 @@ function observeReveal(node: Element, onShow: () => void): () => void {
         revealCallbacks.delete(entry.target);
       }
     },
-    { threshold: 0.06, rootMargin: "0px 0px -40px 0px" },
+    { rootMargin: "64px 0px" },
   );
   revealCallbacks.set(node, onShow);
   revealObserver.observe(node);
@@ -34,6 +31,20 @@ function observeReveal(node: Element, onShow: () => void): () => void {
     revealCallbacks.delete(node);
     revealObserver?.unobserve(node);
   };
+}
+
+// A stable callback ref can reveal the node without scheduling React work on scroll.
+export function revealRef(node: HTMLElement | null) {
+  if (!node || node.classList.contains("reveal-in")) return;
+  if (typeof IntersectionObserver === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    node.classList.add("reveal-in", "reveal-static");
+    return;
+  }
+  node.setAttribute("data-waiting", "");
+  return observeReveal(node, () => {
+    node.removeAttribute("data-waiting");
+    node.classList.add("reveal-in");
+  });
 }
 
 export function Reveal({
@@ -46,7 +57,7 @@ export function Reveal({
   children: ReactNode;
   delay?: number;
   className?: string;
-  as?: "div" | "li" | "section";
+  as?: "div" | "li" | "section" | "article";
   /**
    * For above-the-fold content (the hero headline is the page's LCP element): animate in with
    * plain CSS from the first paint instead of waiting for the observer and a React re-render,
@@ -54,25 +65,13 @@ export function Reveal({
    */
   immediate?: boolean;
 }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || immediate) return;
-    return observeReveal(node, () => setShown(true));
-  }, [immediate]);
-
   const Component = Tag as "div";
-  if (immediate) {
-    return (
-      <Component ref={ref} className={cn("reveal-now", className)} style={{ animationDelay: `${delay}ms` }}>
-        {children}
-      </Component>
-    );
-  }
   return (
-    <Component ref={ref} className={cn("reveal", shown && "reveal-in", className)} style={{ transitionDelay: `${delay}ms` }}>
+    <Component
+      ref={immediate ? undefined : revealRef}
+      className={cn(immediate ? "reveal-now" : "reveal", className)}
+      style={{ "--reveal-delay": `${Math.min(160, delay * 0.6)}ms` } as CSSProperties}
+    >
       {children}
     </Component>
   );
@@ -92,23 +91,13 @@ export function SpotlightCard({
   ticks?: boolean;
   as?: "div" | "article" | "li";
 }) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const spotlight = useSpotlight();
   const Component = Tag as "div";
   return (
     <Component
-      ref={ref}
-      onPointerMove={(e) => {
-        // Mouse only: on touch this fired on every finger move and forced a layout read each time.
-        if (e.pointerType !== "mouse") return;
-        const el = ref.current;
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-        el.style.setProperty("--my", `${e.clientY - r.top}px`);
-      }}
       className={cn("lux-card lux-hover group overflow-hidden", ticks && "ticks", className)}
     >
-      <span className="spot" aria-hidden />
+      <span ref={spotlight} className="spot" aria-hidden />
       <div className="relative z-[1] h-full">{children}</div>
     </Component>
   );
@@ -289,42 +278,45 @@ export function IconTile({ name, size = "md", className }: { name: string; size?
 /* Count-up                                                           */
 /* ------------------------------------------------------------------ */
 export function CountUp({ value, suffix = "", decimals = 0, className }: { value: number; suffix?: string; decimals?: number; className?: string }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const [display, setDisplay] = useState(0);
+  const ref = useRef<HTMLSpanElement>(null);
+  const final = value.toFixed(decimals);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof IntersectionObserver === "undefined") {
-      setDisplay(value);
-      return;
-    }
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries[0]?.isIntersecting) return;
-        observer.disconnect();
-        const start = performance.now();
-        const tick = (now: number) => {
-          const p = Math.min((now - start) / 1600, 1);
-          setDisplay(value * (1 - Math.pow(1 - p, 4)));
-          if (p < 1) raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-      },
-      { threshold: 0.3 },
-    );
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
+    const finish = () => {
       cancelAnimationFrame(raf);
+      node.textContent = final;
     };
-  }, [value]);
+    if (motion.matches || typeof IntersectionObserver === "undefined") return;
+    node.textContent = (0).toFixed(decimals);
+    const stop = observeReveal(node, () => {
+      if (motion.matches) return finish();
+      let start = 0;
+      const tick = (now: number) => {
+        start ||= now;
+        const p = Math.min((now - start) / 1050, 1);
+        const display = (value * (1 - (1 - p) ** 3)).toFixed(decimals);
+        if (node.textContent !== display) node.textContent = display;
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+    motion.addEventListener("change", finish);
+    return () => {
+      stop();
+      cancelAnimationFrame(raf);
+      motion.removeEventListener("change", finish);
+    };
+  }, [value, decimals, final]);
 
   return (
-    <span ref={ref} className={className}>
-      {display.toFixed(decimals)}
-      {suffix}
+    <span className={cn("inline-grid tabular-nums", className)}>
+      <span className="sr-only">{final}{suffix}</span>
+      <span aria-hidden className="invisible col-start-1 row-start-1">{final}{suffix}</span>
+      <span aria-hidden className="col-start-1 row-start-1"><span ref={ref}>{final}</span>{suffix}</span>
     </span>
   );
 }
@@ -343,14 +335,14 @@ export function Stat({ value, suffix = "", label, className }: { value: number |
 /* ------------------------------------------------------------------ */
 /* Marquee                                                            */
 /* ------------------------------------------------------------------ */
-export function Marquee({ items, reverse = false, className, gap = "gap-14" }: { items: ReactNode[]; reverse?: boolean; className?: string; gap?: string }) {
+export function Marquee({ items, reverse = false, className, gap = "gap-14" }: { items: ReactNode[]; reverse?: boolean; className?: string; gap?: "gap-10" | "gap-14" }) {
   const pauseOffscreen = usePauseOffscreen<HTMLDivElement>();
   return (
     <div ref={pauseOffscreen} className={cn("marquee-mask overflow-hidden", className)}>
-      <div className={cn("marquee-track items-center", gap, reverse && "reverse")}>
-        {[...items, ...items].map((item, i) => (
-          <div key={i} className="shrink-0" aria-hidden={i >= items.length}>
-            {item}
+      <div className={cn("marquee-track", reverse && "reverse")}>
+        {[0, 1].map((copy) => (
+          <div key={copy} aria-hidden={copy === 1} className={cn("flex shrink-0 items-center", gap, gap === "gap-10" ? "pr-10" : "pr-14")}>
+            {items}
           </div>
         ))}
       </div>
@@ -383,24 +375,24 @@ export function PageHero({
       <div className="shell relative">
         <div className={cn("grid items-end gap-12", aside && "lg:grid-cols-[1.35fr_0.65fr]")}>
           <div className="max-w-3xl">
-            <Reveal>
+            <Reveal immediate>
               <Eyebrow>{eyebrow}</Eyebrow>
             </Reveal>
-            <Reveal delay={80}>
+            <Reveal immediate delay={80}>
               <h1 className="display mt-7 text-[2.7rem] leading-[1.02] sm:text-6xl md:text-[4.6rem]">
                 {title} {highlight ? <span className="serif-accent text-gold">{highlight}</span> : null}
               </h1>
             </Reveal>
-            <Reveal delay={160}>
+            <Reveal immediate delay={160}>
               <p className="mt-7 max-w-2xl text-[16px] leading-relaxed text-sand md:text-[18px]">{description}</p>
             </Reveal>
             {children ? (
-              <Reveal delay={240}>
+              <Reveal immediate delay={240}>
                 <div className="mt-10 flex flex-wrap items-center gap-3.5">{children}</div>
               </Reveal>
             ) : null}
           </div>
-          {aside ? <Reveal delay={200}>{aside}</Reveal> : null}
+          {aside ? <Reveal immediate delay={200}>{aside}</Reveal> : null}
         </div>
       </div>
     </section>

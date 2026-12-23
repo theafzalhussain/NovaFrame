@@ -51,6 +51,10 @@ function ScreenshotViewer({ project }: { project: Project }) {
 export default function CaseStudyPage({ project }: { project: Project }) {
   const { collections } = useContent();
   const all = collections.projects;
+  // Render only published services. Keep existing CMS project URLs intact.
+  const preferred = /^(moviezone|saarthi|parikshio|meridian-weather|ssc-cgl-command-center)$/.test(project.id)
+    ? "app" : project.id === "estateledger-crm" ? "backend" : "web";
+  const service = collections.services.find(item => item.id === preferred);
   const idx = all.findIndex((p) => p.id === project.id);
   const prev = idx > 0 ? all[idx - 1] : all[all.length - 1];
   const next = idx < all.length - 1 ? all[idx + 1] : all[0];
@@ -69,7 +73,7 @@ export default function CaseStudyPage({ project }: { project: Project }) {
           </Reveal>
           <div className="mt-10 grid items-end gap-10 lg:grid-cols-[1.25fr_0.75fr]">
             <div>
-              <Reveal delay={60}>
+              <Reveal immediate delay={60}>
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusPill status={project.status} />
                   <span className="label">
@@ -77,12 +81,18 @@ export default function CaseStudyPage({ project }: { project: Project }) {
                   </span>
                 </div>
               </Reveal>
-              <Reveal delay={120}>
+              <Reveal immediate delay={120}>
                 <h1 className="display mt-7 text-[3.2rem] leading-[0.95] sm:text-7xl md:text-[6rem]">{project.title}</h1>
                 <p className="serif-accent text-gold mt-4 text-[1.6rem] md:text-[2.1rem]">{project.subtitle}</p>
               </Reveal>
-              <Reveal delay={180}>
+              <Reveal immediate delay={180}>
                 <p className="mt-7 max-w-2xl text-[16.5px] leading-relaxed text-sand md:text-[18px]">{project.summary}</p>
+                {service && project.id !== "eshopper" && (
+                  <p className="mt-5 text-sand">Planning a similar project? <Link className="text-gold-200 underline" to={`/services/${service.id}`}>See {service.title.toLowerCase()} scope and pricing</Link>.</p>
+                )}
+                {project.id === "eshopper" && collections.services.some(s => s.id === "web") && (
+                  <p className="mt-5 text-sand">Planning your own store? <Link className="text-gold-200 underline" to="/services/web">Explore e-commerce website development</Link> or <Link className="text-gold-200 underline" to="/pricing">estimate your build cost</Link>.</p>
+                )}
               </Reveal>
             </div>
             <Reveal delay={220}>

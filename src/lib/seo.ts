@@ -1,3 +1,4 @@
+import {offers} from "../data/offers.js";
 /**
  * Per-page SEO metadata — one source of truth for the browser and the server.
  * ---------------------------------------------------------------------------
@@ -17,6 +18,7 @@
  * (not with the brand), stay near 60 characters so Google shows them whole, and
  * descriptions land in 140–160 characters with a concrete reason to click.
  */
+import { solutions, solutionSeoTitle, localServiceAreas } from "../data/solutions.js";
 import type { Insight, Project, Service, SiteContent, SiteSettings } from "../data/types";
 
 export type JsonLd = Record<string, unknown>;
@@ -70,6 +72,7 @@ const ALIASES: Record<string, string> = {
 export function canonicalPath(path: string): string {
   const [first, ...rest] = path.split("/").filter(Boolean);
   if (!first) return "/";
+  if ((first==="services" || first==="capabilities") && rest[0]==="digital-invitation-design") rest[0]="digital-invitations";
   const base = ALIASES[`/${first}`] ?? `/${first}`;
   return rest.length ? `${base}/${rest.join("/")}` : base;
 }
@@ -210,13 +213,13 @@ function staticPages(s: SiteSettings): Record<string, StaticMeta> {
   return {
     "/": {
       title: `Web Development Company in ${city}`,
-      description: `Founder-led web development studio in ${city}. Fast websites, web apps, online stores and PWAs on React and Node.js. Free quote in ${replyIn}.`,
-      heading: `Web development studio in ${city}`,
+      description: `Web development company in ${city} for websites, mobile apps, SEO and digital marketing. Compare website plans from ₹7,000 with a first-year domain.`,
+      heading: `Web design and development in ${city}`,
     },
     "/services": {
-      title: "Web Development Services — Websites, Web Apps & Stores",
-      description: `Websites, web apps, backend APIs, UI/UX, SEO and video — delivered end to end by the engineer who builds them. Fixed scope, fixed price, no retainers.`,
-      heading: "Web development services",
+      title: "Web Design, App Development & Marketing Services",
+      description: `Compare web design, app development, SEO and digital marketing services in ${city}. See timelines, pricing and sample projects for your business.`,
+      heading: "Web development and digital marketing services",
     },
     "/work": {
       title: "Our Work — Web Development Projects & Case Studies",
@@ -224,8 +227,8 @@ function staticPages(s: SiteSettings): Record<string, StaticMeta> {
       heading: "Live products and case studies",
     },
     "/pricing": {
-      title: "Web Development Pricing — Packages & Live Estimator",
-      description: `See what a website, web app or online store costs before you talk to anyone. Transparent packages, a live estimator, no hidden retainers or surprise bills.`,
+      title: "Website & App Development Pricing | ₹7,000–₹25,000",
+      description: `Website, app, SaaS and SEO projects ₹7,000–₹25,000. Digital marketing ₹5,000–₹10,000/month; digital invitations ₹999–₹3,000.`,
       heading: "Transparent web development pricing",
     },
     "/studio": {
@@ -319,9 +322,9 @@ function organizationNode(s: SiteSettings, origin: string, founderPhoto?: string
     foundingDate: s.founded,
     image: absolute(origin, founderPhoto ?? "/brand/logo.png"),
     logo: absolute(origin, "/brand/logo.png"),
-    priceRange: "₹₹",
+    priceRange: "₹999–₹25,000",
     address: { "@type": "PostalAddress", addressLocality: s.city, addressCountry: s.country },
-    areaServed: [{ "@type": "Country", name: s.country }, { "@type": "Place", name: "Worldwide" }],
+    areaServed: [{ "@type": "City", name: s.city }, { "@type": "Country", name: s.country }, { "@type": "Place", name: "Worldwide" }],
     knowsAbout: [
       "Web development",
       "React",
@@ -350,6 +353,7 @@ function breadcrumbNode(origin: string, trail: { name: string; path: string }[])
 
 /** Service pages carry an Offer so the starting price can show in results. */
 function serviceNode(service: Service, s: SiteSettings, origin: string): JsonLd {
+  const offer=offers.find(o=>o.id===service.id);
   const amount = Number(String(service.startingAt).replace(/[^\d]/g, "")) || undefined;
   return {
     "@type": "Service",
@@ -358,7 +362,7 @@ function serviceNode(service: Service, s: SiteSettings, origin: string): JsonLd 
     serviceType: service.title,
     description: squash(service.short || service.tagline),
     provider: { "@id": `${origin}/${ORG_ID}` },
-    areaServed: [{ "@type": "Country", name: s.country }, { "@type": "Place", name: "Worldwide" }],
+    areaServed: [{ "@type": "City", name: s.city }, { "@type": "Country", name: s.country }, { "@type": "Place", name: "Worldwide" }],
     url: `${origin}/services/${service.id}`,
     ...(amount
       ? {
@@ -380,7 +384,11 @@ function serviceNode(service: Service, s: SiteSettings, origin: string): JsonLd 
     hasOfferCatalog: {
       "@type": "OfferCatalog",
       name: `${service.title} deliverables`,
-      itemListElement: service.items.slice(0, 12).map((item) => ({
+      itemListElement: offer ? offer.plans.map(p=>({
+        "@type":"Offer",name:p.name,price:p.price,priceCurrency:"INR",url:origin+"/services/"+service.id,
+        priceSpecification:{"@type":"UnitPriceSpecification",price:p.price,priceCurrency:"INR",unitText:offer.unit},
+        itemOffered:{"@type":"Service",name:service.title+" — "+p.name,description:p.features.join(". ")}
+      })) : service.items.slice(0, 12).map((item) => ({
         "@type": "Offer",
         itemOffered: { "@type": "Service", name: item.title, description: squash(item.desc) },
       })),
@@ -514,6 +522,23 @@ export function resolveMeta({ path, content, origin }: ResolveInput): PageMeta {
       jsonLd: [org],
     });
 
+  if (first === "solutions" && second && !rest.length) {
+    const page = solutions.find(item => item.slug === second);
+    if (!page) return notFound();
+    const trail = [{name:"Home",path:"/"},{name:"Services",path:"/services"},{name:page.name,path:canonical}];
+    return base({
+      title: brandSuffix(solutionSeoTitle(page,s.city), s.short),
+      description: page.description,
+      heading: page.name + " " + page.accent,
+      breadcrumbs: trail,
+      jsonLd: [org, breadcrumbNode(origin, trail), {
+        "@type": "Service", "@id": url(canonical)+"#service", url: url(canonical),
+        name: page.name, serviceType:page.name, description:page.description,
+        provider: {"@id": origin + "/" + ORG_ID},
+        areaServed: page.slug==="website-developer-delhi-ncr" ? [{ "@type":"City", name:s.city }, ...localServiceAreas.map(name=>({"@type":"Place",name}))] : {"@type":"City",name:s.city}
+      }]
+    });
+  }
   /* ---- Detail pages ---- */
   if (second && !rest.length) {
     if (first === "work") {
@@ -525,8 +550,8 @@ export function resolveMeta({ path, content, origin }: ResolveInput): PageMeta {
           { name: project.title, path: canonical },
         ];
         return base({
-          title: brandSuffix(`${project.title} — ${project.category} Case Study`, s.short),
-          description: describe(
+          title: project.id === "eshopper" ? brandSuffix("eShopper | Fashion E-commerce Case Study", s.short) : brandSuffix(`${project.title} — ${project.category} Case Study`, s.short),
+          description: project.id === "eshopper" ? "Explore how WebXstudio built a fashion store with product discovery, coupon pricing, Razorpay checkout and returns. Plan your own online store." : describe(
             "",
             project.summary,
             project.stack.length ? `Built with ${proseList(project.stack)}.` : "",
@@ -550,10 +575,22 @@ export function resolveMeta({ path, content, origin }: ResolveInput): PageMeta {
           { name: service.title, path: canonical },
         ];
         return base({
-          // The starting price in the title is a strong click signal for commercial searches.
-          title: brandSuffix(`${service.title} in ${s.city} — From ${service.startingAt}`, s.short),
-          description: describe("", service.short, `From ${service.startingAt}, typically ${service.timeline}.`),
-          heading: `${service.title} — ${service.tagline}`,
+          title: service.id==="digital-invitations" ? "Digital Invitation Card Design & Wedding E-Invites in Delhi | WebXStudio" : brandSuffix(({
+            web: `Website Development Services in ${s.city}`,
+            design: `Web Design Agency in ${s.city}`,
+            app: `Mobile App Development Company in ${s.city}`,
+            seo: `SEO Agency in ${s.city} | Local & Technical SEO`,
+
+            "digital-marketing": `Digital Marketing Agency in ${s.city}`
+          } as Record<string,string>)[service.id] ?? `${service.title} in ${s.city} — From ${service.startingAt}`, s.short),
+          description: ({
+            web: `Affordable custom website development in ${s.city} from ${service.startingAt} with a first-year domain. Compare business websites, stores and web apps.`,
+            seo: `Need SEO services in ${s.city}? Get a technical audit, local search plan and on-page fixes from ${service.startingAt}. Track enquiries in addition to rankings.`,
+            app: `Plan your Android, iOS or progressive web app with a ${s.city} development team. Compare features, timelines and project costs from ${service.startingAt}.`,
+            "digital-invitations": `Digital invitation card design in Delhi from ₹999 to ₹3,000. Explore wedding e-invites, animated videos and invitation websites with RSVP.`,
+            "digital-marketing": `Digital marketing in ${s.city} from ₹5,000 to ₹10,000 a month. Compare social media management, Meta Ads, Google Ads, video editing and reel creation.`
+          } as Record<string,string>)[service.id] ?? describe("", service.short, `From ${service.startingAt}, typically ${service.timeline}.`),
+          heading: service.id==="web" ? `Custom website development in ${s.city}` : service.id==="digital-invitations" ? "Premium Digital Invitation Card & Video Design" : service.id==="digital-marketing" ? "Digital Marketing Services in Delhi" : `${service.title} — ${service.tagline}`,
           breadcrumbs: trail,
           jsonLd: [org, serviceNode(service, s, origin), breadcrumbNode(origin, trail)],
         });
@@ -569,7 +606,9 @@ export function resolveMeta({ path, content, origin }: ResolveInput): PageMeta {
         ];
         const author = content.collections.team.find((m) => m.name === article.author) ?? founder;
         return base({
-          title: brandSuffix(article.title, s.short),
+          title: brandSuffix(article.id === "a-cache-that-is-allowed-to-fail"
+            ? "How caching cut repeat database reads by about 60%"
+            : article.title, s.short),
           description: describe("", article.excerpt),
           heading: article.title,
           ogType: "article",
@@ -717,6 +756,7 @@ export function sitemapEntries(content: SiteContent, origin: string, lastmod?: s
 
   add("/", "weekly", "1.0");
   add("/services", "weekly", "0.9");
+  for (const item of solutions) add("/solutions/"+item.slug, "monthly", "0.8");
   add("/work", "weekly", "0.9");
   add("/pricing", "weekly", "0.9");
   add("/contact", "monthly", "0.8");

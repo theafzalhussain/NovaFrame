@@ -128,7 +128,7 @@ export default function Portfolio() {
             <div className="lux-card gold-orbit relative overflow-hidden p-10 text-center md:p-16">
               <div className="grid-lines absolute inset-0 opacity-50" aria-hidden />
               <div className="relative">
-                <SectionHeading eyebrow="Your project" title="The next case study" highlight="could be yours." description="Founding clients get 20% off, 60 days of support and a featured case study on this page." />
+                <SectionHeading eyebrow="Your project" title="The next case study" highlight="could be yours." description="Explore website packages from ₹7,000 with a first-year domain, or tell us what you want to build." />
                 <div className="mt-10 flex flex-wrap justify-center gap-3.5">
                   <Button to="/contact" arrow track="work_bottom_contact">
                     Start a project

@@ -112,6 +112,7 @@ export type Service = {
   /** Starting price shown on cards — keep in sync with the estimator */
   startingAt: string;
   timeline: string;
+  questions?: ServiceItem[];
   items: ServiceItem[];
   stack: string[];
 };

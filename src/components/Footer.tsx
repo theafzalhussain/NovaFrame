@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useSpotlight } from "../lib/spotlight";
+import { useState } from "react";
 import { Link } from "../lib/router";
 import { useContent } from "../lib/content";
 import { api, track } from "../lib/api";
@@ -71,17 +72,7 @@ export default function Footer() {
   const { settings, collections } = useContent();
   const year = new Date().getFullYear();
   const pauseOffscreen = usePauseOffscreen(); // the gold shimmer on the closing line runs only while visible
-  const wordmarkRef = useRef<HTMLDivElement | null>(null);
-
-  // The outlined wordmark lights up in gold around the mouse. Mouse only; written straight to the DOM.
-  const onWordmarkMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== "mouse") return;
-    const el = wordmarkRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  };
+  const wordmarkRef = useSpotlight(true);
 
   const studio = [
     { label: "Work", to: "/work" },
@@ -248,15 +239,13 @@ export default function Footer() {
 
         {/* Outlined wordmark; the mouse lights it up in gold */}
         <div
-          ref={wordmarkRef}
-          onPointerMove={onWordmarkMove}
           className="foot-wordmark relative overflow-hidden [mask-image:linear-gradient(180deg,#000_45%,transparent)]"
           aria-hidden
         >
           <p className="wordmark-outline display select-none text-center text-[21vw] leading-[0.8] tracking-[-0.05em] lg:text-[16.5rem]">
             {settings.short}
           </p>
-          <p className="wordmark-fill display pointer-events-none absolute inset-0 select-none text-center text-[21vw] leading-[0.8] tracking-[-0.05em] lg:text-[16.5rem]">
+          <p ref={wordmarkRef} className="wordmark-fill display pointer-events-none absolute inset-0 select-none text-center text-[21vw] leading-[0.8] tracking-[-0.05em] lg:text-[16.5rem]">
             {settings.short}
           </p>
         </div>

@@ -52,13 +52,25 @@ export function availabilityLabel(settings: SiteSettings, date = new Date()) {
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+function studioClock(timeZone: string) {
+  return {
+    timeZone,
+    hour: new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", hourCycle: "h23" }),
+    weekday: new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }),
+    time: new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }),
+  };
+}
+
+let clock: ReturnType<typeof studioClock> | undefined;
+
 /** Live "is the studio working right now?" status in the studio's own timezone. */
 export function studioStatus(settings: SiteSettings, date = new Date()) {
   const timeZone = settings.timezone;
   try {
-    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", hourCycle: "h23" }).format(date));
-    const weekday = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(date);
-    const time = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(date);
+    if (!clock || clock.timeZone !== timeZone) clock = studioClock(timeZone);
+    const hour = Number(clock.hour.format(date));
+    const weekday = clock.weekday.format(date);
+    const time = clock.time.format(date);
     const { start, end, days } = settings.workingHours;
     const online = days.includes(WEEKDAYS.indexOf(weekday)) && hour >= start && hour < end;
     return { online, time, weekday };

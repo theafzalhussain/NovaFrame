@@ -49,6 +49,10 @@ try {
 }
 
 const routes = [
+  "/solutions/ecommerce", "/solutions/small-business",
+  "/solutions/website-redesign", "/solutions/custom-web-apps",
+  "/solutions/website-developer-delhi-ncr", "/solutions/restaurant-website-development",
+  "/solutions/salon-website-development", "/solutions/real-estate-website-development",
   "/",
   "/services",
   "/work",
@@ -67,7 +71,7 @@ const routes = [
   ...content.collections.insights.map((a) => `/insights/${a.id}`),
 ];
 const privateRoutes = ["/admin", "/portal", "/partner", "/pay", "/confirmation"];
-const shouldBe404 = ["/no-such-page", "/work/no-such-project", "/a/b/c"];
+const shouldBe404 = ["/solutions/unknown", "/no-such-page", "/work/no-such-project", "/a/b/c"];
 
 const seenTitle = new Map();
 const seenDesc = new Map();
@@ -108,7 +112,9 @@ for (const route of routes) {
   if (!graph.length) fail(route, "no JSON-LD");
   if (!page.ogTitle) fail(route, "no og:title");
   if (!page.ogImage) warn(route, "no og:image — link previews will have no picture");
-  if (!/<noscript>/.test(page.html)) warn(route, "no <noscript> fallback for crawlers without JS");
+  const article = /<article\b[^>]*>[\s\S]*?<h1\b[^>]*>[^<]+[\s\S]*?<a\b[^>]*href="\/contact[\s\S]*?<\/article>/.test(page.html);
+  if (route.startsWith("/solutions/") && !article) fail(route,"missing server-rendered solution heading or contact link");
+  else if (!article && !/<noscript>/.test(page.html)) warn(route, "missing non-JavaScript content");
 
   if (canonical && canonical !== `${BASE}${route}` && !(route === "/" && canonical === `${BASE}/`)) {
     fail(route, `canonical points at ${canonical}`);

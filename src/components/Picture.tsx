@@ -52,6 +52,10 @@ export default function Picture({ src, alt, sizes, priority = false, width, heig
     fetchPriority: priority ? ("high" as const) : ("auto" as const),
     sizes,
     ...rest,
+    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+      if (!priority) event.currentTarget.setAttribute("data-loaded", "");
+      rest.onLoad?.(event);
+    },
   };
 
   const variant = VARIANTS[src];

@@ -1362,7 +1362,7 @@ function Dashboard({ me, reload, onLogout }: { me: PartnerMe; reload: () => void
   const welcome = query.get("welcome") === "1";
   const go = (next: Tab) => {
     navigate(next === "overview" ? "/partner" : `/partner?tab=${next}`, { replace: true });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
   const p = me.partner;
 

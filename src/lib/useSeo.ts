@@ -23,11 +23,12 @@ function upsertMeta(key: "name" | "property", value: string, content: string) {
     el.setAttribute(OWNED, "");
     document.head.appendChild(el);
   }
+  el.setAttribute(OWNED, "");
   if (el.content !== content) el.content = content;
 }
 
 function removeMeta(key: "name" | "property", value: string) {
-  document.head.querySelector(`meta[${key}="${CSS.escape(value)}"][${OWNED}]`)?.remove();
+  document.head.querySelector(`meta[${key}="${CSS.escape(value)}"]`)?.remove();
 }
 
 function upsertLink(rel: string, href: string) {
@@ -69,6 +70,11 @@ export function applyMeta(meta: PageMeta) {
   } else {
     removeMeta("property", "og:image");
     removeMeta("name", "twitter:image");
+  }
+
+  if (!meta.imageAlt) {
+    removeMeta("property", "og:image:alt");
+    removeMeta("name", "twitter:image:alt");
   }
 
   // Article timestamps only make sense on articles — drop them elsewhere.

@@ -1,3 +1,4 @@
+import {offers,money} from "../src/data/offers.js";
 /**
  * WebXstudio — API server (Node.js + Express + SQLite)
  * ----------------------------------------------------------
@@ -118,6 +119,7 @@ function dateInTz(timeZone: string, offsetDays = 0) {
 }
 
 async function estimateValue(budgetLabel: string): Promise<number | null> {
+  for(const o of offers) for(const t of o.plans) if(budgetLabel===money(t.price)+" per "+o.unit) return t.price;
   const range = (await advancedSettings()).budgetRanges.find((b) => b.label === budgetLabel);
   if (!range) return null;
   if (range.max === null) return Math.round(range.min * 1.25);
@@ -734,7 +736,7 @@ app.post("/api/payments/order", paymentLimiter, async (req, res) => {
   if (name.length < 2) errors.name = "Please enter your name.";
   if (!isEmail(email)) errors.email = "Please enter a valid email address.";
   if (!Number.isFinite(rupees) || rupees < 1) errors.amount = "Please enter a valid amount.";
-  if (rupees > 10_000) errors.amount = "That amount is above our online limit — please contact us for larger invoices.";
+  if (rupees > 25_000) errors.amount = "That amount is above our online limit — please contact us for larger invoices.";
   if (Object.keys(errors).length) return fail(res, 422, "Please check the highlighted fields.", { errors });
 
   const reference = newReference("WXP");
@@ -1631,6 +1633,18 @@ app.get("/robots.txt", (req, res) => {
 const distDir = path.resolve(__dirname, "..", "dist");
 const indexHtmlPath = path.join(distDir, "index.html");
 if (fs.existsSync(indexHtmlPath)) {
+  app.get(["/services/digital-invitation-design","/capabilities/digital-invitation-design"],(req,res)=>{
+    const q=req.originalUrl.indexOf("?");
+    res.redirect(301,"/services/digital-invitations"+(q<0?"":req.originalUrl.slice(q)));
+  });
+  // Legacy public URLs retain their query string, including campaign tags.
+  app.get(/^\/(portfolio|capabilities|about|index\.html)(\/[a-zA-Z0-9_-]+)?\/?$/, (req,res,next) => {
+    const suffix = req.params[1] || "";
+    const target = new Map([["portfolio","/work"],["capabilities","/services"],["about","/studio"],["index.html","/"]]).get(req.params[0]);
+    if (!target || (suffix && (target === "/" || target === "/studio"))) return next();
+    const q = req.originalUrl.indexOf("?");
+    res.redirect(301, target + suffix + (q < 0 ? "" : req.originalUrl.slice(q)));
+  });
   const assetsDir = path.join(distDir, "assets") + path.sep;
   app.use(
     express.static(distDir, {

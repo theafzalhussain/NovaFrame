@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSettings } from "../lib/content";
 import { usePauseOffscreen } from "../lib/onscreen";
 import { studioStatus } from "../lib/site";
@@ -7,13 +7,17 @@ import { cn } from "../utils/cn";
 /** Live studio open/closed status, refreshed every minute. */
 export function useStudioStatus() {
   const settings = useSettings();
-  const [status, setStatus] = useState(() => studioStatus(settings));
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    setStatus(studioStatus(settings));
-    const id = setInterval(() => setStatus(studioStatus(settings)), 60_000);
-    return () => clearInterval(id);
-  }, [settings]);
-  return status;
+    const tick = () => { if (!document.hidden) setNow(new Date()); };
+    const id = setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  return useMemo(() => studioStatus(settings, now), [settings, now]);
 }
 
 export function StatusDot({ online, className }: { online: boolean; className?: string }) {

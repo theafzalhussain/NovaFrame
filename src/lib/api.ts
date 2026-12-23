@@ -7,7 +7,7 @@
  * labelled demo workspace stored in this browser only.
  */
 import type { AdminRole, CollectionName, SiteContent } from "../data/types";
-import { localApi } from "./localApi";
+import { localPublicRequest } from "./localStore";
 
 export type ApiResult<T> = {
   ok: boolean;
@@ -15,6 +15,7 @@ export type ApiResult<T> = {
   error?: string;
   errors?: Record<string, string>;
   status?: number;
+  etag?: string;
   /** true when the request was served by the in-browser fallback */
   offline?: boolean;
 };
@@ -122,7 +123,11 @@ export async function request<T>(
 ): Promise<ApiResult<T>> {
   const isAdmin = path.startsWith("/admin");
   const isPartner = path.startsWith("/partner/");
-  if (isAdmin && isDemoSession()) return localApi.handle<T>(method, path, body);
+  if (isAdmin && isDemoSession()) {
+    const demo = await import("./localApi").catch(() => null);
+    if (!demo) return { ok: false, offline: true, error: "Could not load the demo workspace.", status: 0 };
+    return demo.localApi.handle<T>(method, path, body);
+  }
 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -157,14 +162,14 @@ export async function request<T>(
       error: json.error ?? (res.ok ? undefined : `Request failed (${res.status})`),
       errors: json.errors,
       status: res.status,
+      etag: res.headers.get("etag") ?? undefined,
     };
   } catch (err) {
     clearTimeout(timer);
     if (opts.fallback === false || isAdmin || isPartner) {
       return { ok: false, offline: true, error: "Can't reach the API server.", status: 0 };
     }
-    const local = await localApi.handle<T>(method, path, body);
-    return { ...local, offline: true };
+    return localPublicRequest<T>(method, path, body);
   }
 }
 

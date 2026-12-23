@@ -225,7 +225,7 @@ function OfflineNotice({ c, settings }: { c: EnquiryConfirmation | BookingConfir
   const subject = c.kind === "enquiry" ? `Project enquiry — ${c.service}` : `Call request — ${longDate(c.date)} ${c.time}`;
   return (
     <div className="mx-auto mt-10 max-w-2xl rounded-2xl border border-ember/40 bg-ember/10 p-5 text-left text-[13.5px] leading-relaxed text-parchment print:hidden" role="alert">
-      <p className="font-semibold text-ivory">Our server didn't respond, so this is only saved in your browser.</p>
+      <p className="font-semibold text-ivory">No confirmation came back from the server. Use one of the options below to check with us.</p>
       <p className="mt-1.5 text-sand">Please send it with one tap so it definitely reaches our team:</p>
       <div className="mt-4 flex flex-wrap gap-2.5">
         <a href={`mailto:${settings.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`} className="btn btn-gold btn-sm">
@@ -302,6 +302,16 @@ export default function ConfirmationPage() {
 
   if (!data) return <MissingConfirmation reference={ref} />;
 
+  if (data.kind !== "payment" && data.offline) {
+    return (
+      <section className="shell py-28">
+        <h1 className="display text-center text-4xl">Delivery unconfirmed</h1>
+        <p className="mt-4 text-center text-sand">We could not confirm receipt. Include reference {data.reference} when you contact the studio.</p>
+        <OfflineNotice c={data} settings={settings} />
+      </section>
+    );
+  }
+
   const view = data.kind === "enquiry" ? enquiryView(data, settings) : data.kind === "booking" ? bookingView(data, settings, founder) : paymentView(data, settings);
   const rows = view.rows.filter((r) => r.value && String(r.value).trim());
 
@@ -363,7 +373,7 @@ export default function ConfirmationPage() {
           ) : null}
         </header>
 
-        {data.kind !== "payment" && data.offline ? <OfflineNotice c={data} settings={settings} /> : null}
+
 
         {/* ---------------- Official document ---------------- */}
         <article className="print-area lux-card gold-edge relative mt-14 overflow-hidden print:mt-0" aria-labelledby="doc-title">

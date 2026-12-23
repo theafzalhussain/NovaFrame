@@ -1,100 +1,73 @@
-/**
- * Re-price the LIVE database into the ₹1,000–₹10,000 startup band.
- *
- * The DB is authoritative once seeded, so editing src/data/content.ts alone
- * does NOT change an already-populated site. This script copies the new
- * price-related fields from the shipped defaults onto the existing rows —
- * WITHOUT touching any other field (descriptions, features, timelines,
- * stacks, etc. are preserved exactly as they are in the DB).
- *
- * Fields it rewrites:
- *   • content/packages  → price, usd, suffix
- *   • content/services  → startingAt
- *   • settings/advanced → estimator (bases, extras, multipliers, rush) + budgetRanges
- *
- *   Inspect only (default):  npm run reprice
- *   Apply the changes:       npm run reprice -- --apply
- *
- * Targets whatever DB the server uses (Turso when TURSO_DATABASE_URL is set).
- */
+// Existing databases only. No seed, reset or schema operations during preview.
 import "./env.js";
-import { all, get, run, initDb, usingTurso } from "./db.js";
-import { defaultContent } from "../src/data/defaults.js";
+import { db, usingTurso } from "./db.js";
+import { defaultContent as defaults } from "../src/data/defaults.js";
+import type { SiteSettings, AdvancedSettings } from "../src/data/types.js";
 
-const APPLY = process.argv.includes("--apply");
-
-await initDb();
-console.log(`Database: ${usingTurso ? "Turso (hosted, LIVE)" : "local SQLite"}`);
-console.log(APPLY ? "Mode: APPLY\n" : "Mode: dry run (pass --apply to write)\n");
-
-const def = defaultContent;
-let writes = 0;
-
-/* ---- packages: price / usd / suffix --------------------------------- */
-const defPackages = new Map(def.collections.packages.map((p) => [p.id, p]));
-for (const row of await all<{ id: string; data: string }>("SELECT id, data FROM content WHERE collection = 'packages'")) {
-  const dp = defPackages.get(row.id);
-  if (!dp) continue;
-  const doc = JSON.parse(row.data) as Record<string, unknown>;
-  const before = `${doc.price} / ${doc.usd}`;
-  const after = `${dp.price} / ${dp.usd}`;
-  if (before === after && doc.suffix === dp.suffix) {
-    console.log(`= packages/${row.id}: already ${after}`);
-    continue;
+const narrow = process.argv.includes("--offers-only");
+const apply = process.argv.includes("--apply");
+console.log(usingTurso ? "Hosted database" : "SQLite", apply ? "apply" : "preview");
+const tr = await db.transaction(apply ? "write" : "read");
+let edits = 0;
+try {
+  async function update(sql:string,args:string[],label:string) {
+    console.log(label);
+    edits++;
+    if (apply) await tr.execute({sql,args});
   }
-  doc.price = dp.price;
-  doc.usd = dp.usd;
-  doc.suffix = dp.suffix;
-  console.log(`~ packages/${row.id}: ${before}  ->  ${after}`);
-  if (APPLY) {
-    await run("UPDATE content SET data = ?, updated_at = datetime('now') WHERE collection = 'packages' AND id = ?", [
-      JSON.stringify({ ...doc, id: row.id }),
-      row.id,
-    ]);
-    writes++;
+  const read = async (key:string) => {
+    const {rows} = await tr.execute({sql:"SELECT value FROM settings WHERE key=?",args:[key]});
+    if (!rows.length) throw Error("Missing " + key + ". Start the app once before migrating.");
+    return JSON.parse(String(rows[0].value));
+  };
+  const site: SiteSettings = await read("site");
+  const advanced: AdvancedSettings = await read("advanced");
+  const oldId="digital-invitation-design";
+  const legacy=(await tr.execute("SELECT id FROM content WHERE collection='services' AND id IN ('digital-invitation-design','digital-invitations')")).rows;
+  if(legacy.length>1) throw Error("Both invitation slugs exist. Merge their CMS records first.");
+  if(legacy[0]?.id===oldId) await update("UPDATE content SET id=? WHERE collection='services' AND id=?",["digital-invitations",oldId],"Move invitation page to canonical address");
+  const settings = {
+    site: {...site, description: defaults.settings.description, announcement: defaults.settings.announcement,
+      hero:{...site.hero,eyebrow:defaults.settings.hero.eyebrow,subtitle:defaults.settings.hero.subtitle},
+      founding:{...site.founding,enabled:false,perks:defaults.settings.founding.perks}},
+    advanced: {...advanced, estimator:defaults.advanced.estimator,budgetRanges:defaults.advanced.budgetRanges,
+      bookingTopics:Array.from(new Set([...(advanced.bookingTopics || defaults.advanced.bookingTopics),"Digital Marketing","Digital Invitation Design"]))}
+  };
+  if(narrow){
+    settings.site=site;
+    const types=defaults.advanced.estimator.types;
+    settings.advanced={...advanced,bookingTopics:settings.advanced.bookingTopics,
+      estimator:{...advanced.estimator,types:[...advanced.estimator.types.filter(t=>!["marketing","invitation"].includes(t.id)).map(t=>({...t,service:types.find(d=>d.id===t.id)?.service??t.service})),...types.filter(t=>["marketing","invitation"].includes(t.id))]}};
   }
-}
-
-/* ---- services: startingAt ------------------------------------------- */
-const defServices = new Map(def.collections.services.map((s) => [s.id, s]));
-for (const row of await all<{ id: string; data: string }>("SELECT id, data FROM content WHERE collection = 'services'")) {
-  const ds = defServices.get(row.id);
-  if (!ds) continue;
-  const doc = JSON.parse(row.data) as Record<string, unknown>;
-  if (doc.startingAt === ds.startingAt) {
-    console.log(`= services/${row.id}: already ${ds.startingAt}`);
-    continue;
+  settings.advanced.bookingTopics=settings.advanced.bookingTopics.map(t=>({"SEO & growth":"SEO Services","Backend, APIs & admin panel":"Backend Development","Video & motion":"Video Production"} as Record<string,string>)[t]??t);
+  for(const key of ["site","advanced"] as const) {
+    const json=JSON.stringify(settings[key]);
+    if(json!==JSON.stringify(key==="site"?site:advanced))
+      await update("UPDATE settings SET value=?, updated_at=datetime('now') WHERE key=?",[json,key],
+        key==="site"?"site: description, hero introduction, announcement and founding offer":"advanced: update estimator and booking topics");
   }
-  console.log(`~ services/${row.id}: ${doc.startingAt}  ->  ${ds.startingAt}`);
-  doc.startingAt = ds.startingAt;
-  if (APPLY) {
-    await run("UPDATE content SET data = ?, updated_at = datetime('now') WHERE collection = 'services' AND id = ?", [
-      JSON.stringify({ ...doc, id: row.id }),
-      row.id,
-    ]);
-    writes++;
+  for(const group of ["services","packages","faqs"] as const) {
+    const {rows}=await tr.execute({sql:"SELECT id,data FROM content WHERE collection=?",args:[group]});
+    for(const item of defaults.collections[group]) {
+      if(group==="faqs" && !["support","pricing","seo"].includes(item.id)) continue;
+      const special=group==="services" && ["digital-invitations","digital-marketing"].includes(item.id);
+      if(narrow && !(group==="services" || special || (group==="packages" && item.id==="scale") || (group==="faqs" && item.id==="seo"))) continue;
+      const prev=rows.find(r=>r.id===item.id);
+      if(!prev) {
+        if(special)
+          await update("INSERT INTO content(collection,id,data,sort_order,published) VALUES(?,?,?,(SELECT COALESCE(MAX(sort_order),0)+10 FROM content WHERE collection='services'),1)",[group,item.id,JSON.stringify(item)],"Add "+item.id);
+        else if(group==="packages") throw Error("Missing package "+item.id+". Review custom package IDs.");
+        continue;
+      }
+      const doc=JSON.parse(String(prev.data));
+      const patch=narrow && "startingAt" in item && !special ? {title:item.title} : narrow && "features" in item ? {features:item.features,desc:item.desc,idealFor:item.idealFor} : "startingAt" in item && item.id!=="seo" && !special ? {startingAt:item.startingAt,title:item.title} : item;
+      const json=JSON.stringify({...doc,...patch});
+      if (json!==JSON.stringify(doc))
+        await update("UPDATE content SET data=?, updated_at=datetime('now') WHERE collection=? AND id=?",[json,group,item.id],
+          group+"/"+item.id+("startingAt" in item ? " → "+item.startingAt : "price" in item ? " → "+item.price : " → revised FAQ"));
+    }
   }
-}
-
-/* ---- advanced settings: estimator + budgetRanges -------------------- */
-const advRow = await get<{ value: string }>("SELECT value FROM settings WHERE key = 'advanced'");
-if (advRow) {
-  const adv = JSON.parse(advRow.value) as Record<string, unknown>;
-  adv.estimator = def.advanced.estimator; // bases, extras, multipliers, rush
-  adv.budgetRanges = def.advanced.budgetRanges;
-  adv.budgetUnsure = def.advanced.budgetUnsure;
-  console.log(`~ settings/advanced: estimator bases + extras + budgetRanges reset to the new band`);
-  if (APPLY) {
-    await run(
-      `INSERT INTO settings (key, value, updated_at) VALUES ('advanced', ?, datetime('now'))
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-      [JSON.stringify(adv)],
-    );
-    writes++;
-  }
-} else {
-  console.log(`= settings/advanced: none stored — the site already uses the new code defaults`);
-}
-
-console.log(`\n${APPLY ? `Done — ${writes} record(s) updated.` : "Dry run complete. Re-run with --apply to write."}`);
-process.exit(0);
+  if(apply) await tr.commit();
+  else await tr.rollback();
+  console.log(edits,apply?"changes applied":"changes proposed. Review and back up before npm run reprice -- --apply");
+} finally {tr.close();db.close();}

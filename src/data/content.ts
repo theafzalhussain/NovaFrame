@@ -27,7 +27,7 @@ export const siteSettings: SiteSettings = {
   short: "WebXstudio",
   tagline: "Digital products, engineered to perform.",
   description:
-    "WebXstudio is a founder-led digital studio in New Delhi. We design and engineer fast websites, web apps, online stores and PWAs — on the same React, Next.js and Node.js stack behind five live products you can open today.",
+    "WebXstudio is a web development company and digital marketing agency in New Delhi. We build business websites, stores and mobile apps, and provide SEO and campaign services.",
   founded: "2026",
 
   email: "theafzalhussain786@gmail.com",
@@ -47,16 +47,16 @@ export const siteSettings: SiteSettings = {
   availability: { slotsOpen: 2, note: "Taking on new projects this month" },
   announcement: {
     enabled: true,
-    text: "Founding client program — 20% off and 60 days of free support for our first five clients.",
-    linkLabel: "Claim a slot",
+    text: "Projects ₹7,000–₹25,000 · website domain included",
+    linkLabel: "View plans",
     link: "/pricing",
   },
   hero: {
-    eyebrow: "Founder-led product studio · New Delhi",
+    eyebrow: "Web development company · New Delhi",
     title: "We engineer digital products that",
     rotating: ["perform.", "convert.", "scale.", "endure."],
     subtitle:
-      "Websites, web apps, online stores and PWAs — designed with restraint and engineered on the production stack behind five live products you can open right now.",
+      "We design websites, build apps and help businesses reach customers through SEO and digital marketing. Development and SEO projects range from ₹7,000 to ₹25,000, with a first-year standard domain included in every website plan.",
   },
   stats: [
     { value: 5, suffix: "", label: "Live products shipped" },
@@ -65,7 +65,7 @@ export const siteSettings: SiteSettings = {
     { value: 12, suffix: "h", label: "Reply time, business hours" },
   ],
   founding: {
-    enabled: true,
+    enabled: false,
     eyebrow: "Founding client program",
     title: "Become one of our first",
     highlight: "five founding clients.",
@@ -73,7 +73,7 @@ export const siteSettings: SiteSettings = {
     slotsTotal: 5,
     slotsLeft: 5,
     perks: [
-      { icon: "gift", title: "20% founding discount", desc: "On any package or custom scope — locked in for your first project." },
+      { icon: "gift", title: "First-year domain", desc: "One available standard domain on every website plan." },
       { icon: "shield", title: "60 days of free support", desc: "Double our standard post-launch cover for fixes and small tweaks." },
       { icon: "chat", title: "Direct line to the founder", desc: "A shared WhatsApp group with the engineer building your product." },
       { icon: "sparkle", title: "Featured case study", desc: "With your approval, your project is showcased here — free exposure for your brand." },
@@ -103,14 +103,14 @@ export const services: Service[] = [
     short:
       "Marketing sites, online stores and full platforms built on React, Next.js and TypeScript — engineered against Core Web Vitals, not just design mockups.",
     deliverable: "Live deployment + repository + documentation",
-    startingAt: "₹2,999",
+    startingAt: "₹7,000",
     timeline: "3–8 weeks",
     items: [
       { title: "Business Websites", desc: "Pixel-accurate, component-driven websites with a private design system." },
       { title: "E-commerce Stores", desc: "Catalogue, cart, coupons and Razorpay checkout — the same patterns behind eShopper." },
       { title: "Web Applications", desc: "Authentication, roles, dashboards and real-time data for full product builds." },
       { title: "CMS & Admin Panels", desc: "Edit every section yourself — no developer needed for day-to-day changes." },
-      { title: "Performance Engineering", desc: "Image pipelines, code-splitting and caching that keep Lighthouse at 90+." },
+      { title: "Performance Engineering", desc: "Responsive images, route-level code splitting and measured page speed improvements." },
       { title: "Care & Maintenance", desc: "Monitoring, security patches, uptime checks and monthly performance reports." },
     ],
     stack: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Node.js"],
@@ -118,12 +118,12 @@ export const services: Service[] = [
   {
     id: "backend",
     icon: "server",
-    title: "Backend, APIs & Admin",
+    title: "Backend Development",
     tagline: "The engine room: payments, data and real-time",
     short:
       "Node.js and Express APIs with caching, queues, payments and live updates — plus the admin dashboards your team runs the business from.",
     deliverable: "Documented API + admin panel + deployment",
-    startingAt: "₹3,999",
+    startingAt: "₹7,000",
     timeline: "4–8 weeks",
     items: [
       { title: "REST API Engineering", desc: "Validated, versioned endpoints with auth, roles and rate limiting." },
@@ -143,7 +143,7 @@ export const services: Service[] = [
     short:
       "Progressive Web Apps and cross-platform builds with offline storage, push notifications and app-store-grade polish — one codebase, every device.",
     deliverable: "Installable PWA or store-ready builds",
-    startingAt: "₹6,999",
+    startingAt: "₹7,000",
     timeline: "6–12 weeks",
     items: [
       { title: "Progressive Web Apps", desc: "Installable, offline-capable apps with service workers and web push." },
@@ -163,7 +163,7 @@ export const services: Service[] = [
     short:
       "Research-led product design from discovery to design-system handoff — every screen validated against a user flow and a business objective.",
     deliverable: "Figma files, prototype and documented design system",
-    startingAt: "₹1,999",
+    startingAt: "₹7,000",
     timeline: "2–4 weeks",
     items: [
       { title: "Responsive Web Design", desc: "Mobile-first layouts verified from 320px through ultrawide breakpoints." },
@@ -178,32 +178,73 @@ export const services: Service[] = [
   {
     id: "seo",
     icon: "search",
-    title: "SEO & Growth",
+    title: "SEO Services",
     tagline: "Technical SEO built into the architecture",
     short:
-      "Beyond keywords: server-rendered pages, schema, sitemaps and Core Web Vitals. Growth is reported monthly, with numbers you can audit.",
-    deliverable: "Technical audit, implementation and monthly growth report",
-    startingAt: "₹999/mo",
-    timeline: "Ongoing",
+      "We audit what Google can crawl, improve service pages and track which searches lead to enquiries. Your report separates branded searches from new customer discovery.",
+    deliverable: "Prioritised audit, on-page fixes and a Search Console baseline",
+    startingAt: "₹7,000",
+    timeline: "2–4 weeks",
     items: [
       { title: "Technical SEO", desc: "SSR/ISR routes, canonical logic, sharded sitemaps and crawl debugging." },
       { title: "Structured Data", desc: "JSON-LD for products, articles and organisations — rich results ready." },
       { title: "Core Web Vitals", desc: "LCP, CLS and INP fixes measured on real mid-range phones." },
       { title: "On-Page SEO", desc: "Titles, metadata, internal linking and content hierarchy." },
       { title: "Local SEO", desc: "Business profile optimisation and location landing pages." },
-      { title: "Analytics & Reporting", desc: "GA4 and Search Console dashboards with monthly growth reviews." },
+      { title: "Analytics & Reporting", desc: "GA4 and Search Console reports with a follow-up measurement plan." },
     ],
     stack: ["Next.js SSR", "Schema.org", "GA4", "Search Console", "Lighthouse CI"],
   },
   {
+    id: "digital-marketing",
+    icon: "trending",
+    title: "Digital Marketing",
+    tagline: "Social media management and paid ads",
+    short: "We manage Instagram and Facebook, edit videos, create reels and run Meta and Google Ads. Choose a monthly plan that fits your publishing schedule.",
+    startingAt: "₹5,000/month", timeline: "Monthly",
+    deliverable: "Approved posts, edited reels and scheduled publishing. Ad spend is separate.",
+    items: [
+      {title:"Social Media Management",desc:"We handle your Instagram and Facebook profiles, write captions and schedule approved posts."},
+      {title:"Meta Ads",desc:"Run paid Instagram and Facebook ads with creative adapted for feeds, stories and reels."},
+      {title:"Video Editing",desc:"Turn raw footage into polished videos with clean cuts, sound balancing and subtitles."},
+      {title:"Reel Creation",desc:"Develop an opening hook, sequence the clips and add captions and a custom cover."},
+      {title:"Google Ads",desc:"Create search ads for your services and manage keywords and budgets."},
+      {title:"Content Design",desc:"Build a consistent look across carousels, product posts and stories."}
+    ],
+    questions:[
+      {title:"What does social media management in Delhi include?",desc:"We prepare Instagram and Facebook posts, write captions and schedule approved content. Each monthly plan specifies the number of posts and reels."},
+      {title:"Which plan includes Meta Ads and Google Ads?",desc:"Studio includes Meta Ads. Reach adds Google Search Ads. The monthly service fee is capped at ₹10,000. You pay the platforms separately for advertising."},
+      {title:"Can you edit videos from phone footage?",desc:"Yes. Share your original clips and brand colours. We edit vertical reels with subtitles, balanced audio and a cover for your feed."}
+    ],
+    stack:["Instagram","Facebook","Meta Ads Manager","Google Ads","Premiere Pro"],
+  },
+  {
+    id:"digital-invitations", icon:"gift", title:"Digital Invitation Design",
+    tagline:"Every Occasion. A Beautiful Digital Beginning.",
+    short:"Create unforgettable first impressions with beautifully crafted digital invitations, personalized designs, cinematic videos, and animated e-invites for every special occasion.",
+    startingAt:"₹999/invitation",timeline:"2–7 working days",
+    deliverable:"Choose a WhatsApp card, animated invitation, video or interactive website. Review your design before delivery.",
+    items:[
+      {title:"Wedding Invitations",desc:"Choose from traditional Indian wedding e-invites, luxury wedding cards and photo-led WhatsApp wedding invitations."},
+      {title:"Animated & Video Invitations",desc:"Bring your story to life with 3D invitations, cartoon illustrations, motion graphics, cinematic films and Save the Date videos."},
+      {title:"Special Occasion Invitations",desc:"Personalised invitations for birthdays, anniversaries, baby showers, housewarmings, naming ceremonies and retirement parties."},
+      {title:"Ceremony Invitations",desc:"Coordinate your engagement, ring ceremony, Haldi, Mehndi and reception with matching colours and individual venue details."},
+      {title:"Interactive Invitation Websites",desc:"Give guests one link with an event countdown, venue map, photo gallery, RSVP and WhatsApp sharing."}
+    ],questions:[
+      {title:"Can I work with a digital invitation card designer in Delhi online?",desc:"Yes. Send your event dates, names, venue, language and photos online. We share a proof so you can check every spelling before delivery."},
+      {title:"What does a wedding invitation video maker need from us?",desc:"Share the ceremony order, two or three photos and a music preference. The Cinematic plan covers a portrait video up to 45 seconds or an interactive invitation website."},
+      {title:"Can guests RSVP from WhatsApp?",desc:"Yes. Guests open your invitation website from WhatsApp, confirm attendance and use the venue map. A static image alone does not collect replies."}
+    ],stack:["WhatsApp","PDF","MP4","Instagram Stories"],
+  },
+  {
     id: "video",
     icon: "play",
-    title: "Video & Motion",
+    title: "Video Production",
     tagline: "Motion design that sells the product story",
     short:
       "Launch films, product demos and social creatives — scripting, edit, motion graphics and sound handled by one accountable team.",
     deliverable: "Master files + platform-specific exports",
-    startingAt: "₹1,499",
+    startingAt: "₹7,000",
     timeline: "1–3 weeks",
     items: [
       { title: "Promotional Videos", desc: "Product launch films with hook-first scripting and a brand motion kit." },
@@ -477,60 +518,22 @@ export const projects: Project[] = [
 export const packages: PricingPackage[] = [
   {
     id: "launch",
-    name: "Launch",
-    price: "₹2,999",
-    usd: "~$36",
-    suffix: "starting price",
-    best: false,
-    timeline: "3–4 weeks",
-    idealFor: "New businesses & personal brands",
-    desc: "A credibility website that is fast, clear and search-ready from day one.",
-    features: [
-      "Up to 6 responsive pages",
-      "Custom UI design",
-      "React / Next.js + Tailwind build",
-      "Technical SEO + analytics",
-      "Contact form wired to your inbox",
-      "2 revision rounds",
-    ],
+    name: "Launch", price: "₹7,000", usd: "", suffix: "one-time project fee",
+    best: false, timeline: "3–4 weeks", idealFor: "Small businesses and first-release projects",
+    desc: "Start with a focused website, basic app, API, SaaS MVP or SEO audit.",
+    features: ["One standard domain for the first year with website builds", "Up to 6 responsive web pages or a basic scoped app flow", "Custom design and core agreed requirements", "Contact form and WhatsApp link for websites", "Technical SEO for websites or standalone SEO audit", "Two revision rounds and 30 days of bug fixes for builds"],
   },
   {
-    id: "growth",
-    name: "Growth",
-    price: "₹6,999",
-    usd: "~$84",
-    suffix: "starting price",
-    best: true,
-    timeline: "6–8 weeks",
-    idealFor: "Startups, online stores & SaaS MVPs",
-    desc: "For brands that need a web app, an online store or a full product website with an admin panel.",
-    features: [
-      "Unlimited CMS-driven pages",
-      "E-commerce or auth + dashboard",
-      "Custom API + database modelling",
-      "Admin panel to manage content & leads",
-      "Payments (Razorpay) integration",
-      "30 days of post-launch support",
-    ],
+    id: "growth", name: "Growth", price: "₹15,000", usd: "", suffix: "one-time project fee",
+    best: true, timeline: "6–8 weeks", idealFor: "Growing businesses and product teams",
+    desc: "Expand your website, app, SaaS or SEO project with more functionality.",
+    features: ["Applicable Launch benefits, including website domain", "CMS or admin dashboard where required", "Catalogue, booking or additional app workflows", "Database and integration features as agreed", "Expanded on-page SEO for SEO projects", "Training and applicable source code handover"],
   },
   {
-    id: "scale",
-    name: "Scale",
-    price: "₹9,999",
-    usd: "~$120 · monthly retainer",
-    suffix: "dedicated capacity",
-    best: false,
-    timeline: "Ongoing",
-    idealFor: "Growing teams that need a product partner",
-    desc: "An ongoing product partnership covering engineering, design, SEO and video in one retainer.",
-    features: [
-      "Dedicated monthly capacity",
-      "Web, app and video pipeline",
-      "Monitoring, CI/CD and DevOps",
-      "Monthly growth experiments",
-      "Quarterly roadmap planning",
-      "Priority WhatsApp channel",
-    ],
+    id: "scale", name: "Complete", price: "₹25,000", usd: "", suffix: "maximum project fee",
+    best: false, timeline: "8–10 weeks", idealFor: "Businesses ready for a complete scoped launch",
+    desc: "A complete agreed-scope website, app, SaaS or SEO project with a ₹25,000 project fee cap.",
+    features: ["Applicable Growth benefits, including website domain", "One year of standard hosting and SSL for websites", "Accounts, dashboard and integrations where agreed", "On-page SEO and Search Console setup for websites or SEO projects", "Performance review and quality checks", "Launch and handover of agreed deliverables", "60 days of post-launch bug fixes for builds"],
   },
 ];
 
@@ -653,12 +656,12 @@ export const faqs: Faq[] = [
   {
     id: "start",
     q: "How soon can a project start?",
-    a: "Kick-off usually happens 3–5 business days after the discovery call. Urgent builds can be fast-tracked with a priority slot (15% rush fee).",
+    a: "Kick-off usually happens 3–5 business days after the discovery call. Urgent builds can be fast-tracked with a priority slot (15% rush fee, within the ₹25,000 project fee cap).",
   },
   {
     id: "pricing",
     q: "Is pricing hourly or fixed?",
-    a: "Fixed-scope milestone pricing, so you get predictability. After the discovery call you receive a written proposal with deliverables, timeline and payment split — typically 40 / 40 / 20.",
+    a: "Development and SEO project plans are Launch ₹7,000, Growth ₹15,000 and Complete ₹25,000 for the agreed scope. Digital marketing and digital invitations have separate pricing. Each website plan includes one available standard domain for a year. After the discovery call you receive a written proposal with deliverables, timeline and payment split — typically 40 / 40 / 20.",
   },
   {
     id: "ownership",
@@ -668,7 +671,7 @@ export const faqs: Faq[] = [
   {
     id: "support",
     q: "Do you provide support after launch?",
-    a: "Yes. 30 days of free bug support is included (60 days for founding clients). After that, an optional monthly care plan covers monitoring, updates, small changes and a performance report.",
+    a: "Yes. 30 days of free bug support is included (60 days with Complete). After that, an optional monthly care plan covers monitoring, updates, small changes and a performance report.",
   },
   {
     id: "existing",
@@ -683,7 +686,7 @@ export const faqs: Faq[] = [
   {
     id: "seo",
     q: "Is SEO included or charged separately?",
-    a: "Technical SEO (metadata, schema, sitemap, Core Web Vitals) is included in every website build. Content strategy and ongoing growth work sit under a separate monthly retainer.",
+    a: "Technical SEO (metadata, schema, sitemap, Core Web Vitals) is included in every website build. Complete adds on-page SEO for website projects. Standalone SEO projects range from ₹7,000 to ₹25,000. Digital marketing and invitation design are priced separately.",
   },
   {
     id: "international",
@@ -816,15 +819,18 @@ export const techStack: TechGroup[] = [
 export const advancedSettings: AdvancedSettings = {
   estimator: {
     types: [
-      { id: "website", label: "Business website", icon: "globe", base: 1_500, weeks: [3, 4], service: "Web Development", sizes: ["Up to 6 pages", "7–15 pages", "15+ pages"] },
-      { id: "store", label: "Online store", icon: "cart", base: 2_200, weeks: [5, 7], service: "Web Development", sizes: ["Up to 50 products", "50–500 products", "500+ products"] },
-      { id: "webapp", label: "Web app / SaaS", icon: "code", base: 3_000, weeks: [6, 8], service: "Web Development", sizes: ["MVP — core flows", "Full product", "Complex platform"] },
-      { id: "backend", label: "API / admin panel", icon: "server", base: 2_200, weeks: [4, 6], service: "Backend, APIs & Admin", sizes: ["Core API + auth", "Admin + integrations", "Real-time platform"] },
-      { id: "mobile", label: "Mobile app / PWA", icon: "phone", base: 3_000, weeks: [6, 9], service: "App Development", sizes: ["MVP — 5–8 screens", "10–20 screens", "20+ screens"] },
-      { id: "design", label: "UI/UX design", icon: "layers", base: 1_200, weeks: [2, 3], service: "UI/UX Design", sizes: ["Up to 8 screens", "9–25 screens", "Full design system"] },
-      { id: "video", label: "Promo / launch video", icon: "play", base: 1_000, weeks: [1, 2], service: "Video & Motion", sizes: ["30–45 seconds", "60–90 seconds", "Film + ad cut-downs"] },
+      { id: "website", label: "Business website", icon: "globe", base: 7000, weeks: [3, 4], service: "Web Development", sizes: ["Up to 6 pages", "7–15 pages", "15+ pages"] },
+      { id: "store", label: "Online store", icon: "cart", base: 7000, weeks: [5, 7], service: "Web Development", sizes: ["Basic catalogue", "Store + cart", "Scoped store + dashboard"] },
+      { id: "webapp", label: "Web app / SaaS", icon: "code", base: 7000, weeks: [6, 8], service: "Web Development", sizes: ["One core workflow", "MVP with dashboard", "Extended scoped platform"] },
+      { id: "backend", label: "API / admin panel", icon: "server", base: 7000, weeks: [4, 6], service: "Backend Development", sizes: ["Basic API or admin flow", "Admin + integrations", "Extended scoped backend"] },
+      { id: "mobile", label: "Mobile app / PWA", icon: "phone", base: 7000, weeks: [6, 9], service: "App Development", sizes: ["1–3 screens · basic flow", "4–8 screens · core features", "Extended scoped app"] },
+      { id: "design", label: "UI/UX design", icon: "layers", base: 7000, weeks: [2, 3], service: "UI/UX Design", sizes: ["Up to 8 screens", "9–25 screens", "Full design system"] },
+      { id: "video", label: "Promo / launch video", icon: "play", base: 7000, weeks: [1, 2], service: "Video Production", sizes: ["30–45 seconds", "60–90 seconds", "Film + ad cut-downs"] },
+      { id: "seo", label: "SEO services", icon: "search", base: 7000, weeks: [2,4], service: "SEO Services", sizes: ["Site audit", "Audit and on-page fixes", "Technical and local SEO"] },
+      { id: "marketing", label: "Digital Marketing", icon: "trending", base: 5000, weeks: [2,4], service: "Digital Marketing", sizes: ["Social", "Studio", "Reach"] },
+      { id:"invitation",label:"Digital Invitation Design",icon:"gift",base:999,weeks:[1,2],service:"Digital Invitation Design",sizes:["Classic","Signature","Cinematic"] },
     ],
-    sizeMultipliers: [1, 1.4, 1.6],
+    sizeMultipliers: [1, 15 / 7, 25 / 7],
     sizeWeeks: [0, 2, 4],
     extras: [
       { id: "cms", label: "Admin panel / CMS", price: 300, for: ["website", "store", "webapp"] },
@@ -833,7 +839,7 @@ export const advancedSettings: AdvancedSettings = {
       { id: "realtime", label: "Real-time updates", price: 700, for: ["store", "webapp", "backend", "mobile"] },
       { id: "i18n", label: "Multi-language (EN/HI)", price: 300, for: ["website", "store", "webapp", "mobile", "design"] },
       { id: "motion", label: "3D / advanced animation", price: 600, for: ["website", "store", "webapp", "design", "video"] },
-      { id: "seo", label: "SEO launch pack", price: 300, for: ["website", "store", "webapp"] },
+      { id: "seo", label: "Additional keyword research", price: 300, for: ["website", "store", "webapp"] },
       { id: "push", label: "Push notifications", price: 300, for: ["mobile", "webapp"] },
       { id: "voice", label: "Voice-over & captions", price: 300, for: ["video"] },
     ],
@@ -854,11 +860,10 @@ export const advancedSettings: AdvancedSettings = {
     ],
   },
   budgetRanges: [
-    { label: "Under ₹2,000", min: 0, max: 2_000 },
-    { label: "₹2,000 – ₹4,000", min: 2_000, max: 4_000 },
-    { label: "₹4,000 – ₹6,000", min: 4_000, max: 6_000 },
-    { label: "₹6,000 – ₹8,000", min: 6_000, max: 8_000 },
-    { label: "₹8,000 – ₹10,000+", min: 8_000, max: null },
+    { label: "₹7,000 – ₹9,999", min: 7000, max: 10000 },
+    { label: "₹10,000 – ₹14,999", min: 10000, max: 15000 },
+    { label: "₹15,000 – ₹19,999", min: 15000, max: 20000 },
+    { label: "₹20,000 – ₹25,000", min: 20000, max: 25001 },
   ],
   budgetUnsure: "Not sure yet — need guidance",
   timelineOptions: ["ASAP (within 2 weeks)", "In 1 month", "In 2–3 months", "Just exploring"],
@@ -867,10 +872,12 @@ export const advancedSettings: AdvancedSettings = {
     "Online store",
     "Web app / SaaS",
     "Mobile app / PWA",
-    "Backend, APIs & admin panel",
+    "Backend Development",
     "UI/UX design",
-    "SEO & growth",
-    "Video & motion",
+    "SEO Services",
+    "Digital Marketing",
+    "Digital Invitation Design",
+    "Video Production",
     "Something else",
   ],
   legal: {

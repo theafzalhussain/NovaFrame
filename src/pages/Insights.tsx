@@ -131,13 +131,16 @@ export function InsightsPage() {
 export function InsightArticle({ article }: { article: Insight }) {
   const { collections } = useContent();
   const founder = collections.team.find((t) => t.name === article.author) ?? collections.team[0];
+  const topic = article.id === "a-cache-that-is-allowed-to-fail" ? "backend"
+    : article.id === "pwa-that-survives-its-api" ? "app" : "web";
+  const service = collections.services.find(s => s.id === topic);
   const related = collections.insights.filter((a) => a.id !== article.id).slice(0, 2);
 
   return (
     <article>
       <header className="relative overflow-hidden pt-40 pb-14 md:pt-48">
         <div className="grid-lines absolute inset-0 opacity-60" aria-hidden />
-        <div className="shell relative max-w-4xl">
+        <div className="reveal-now shell relative max-w-4xl">
           <Link to="/insights" className="inline-flex items-center gap-2 text-[13px] font-semibold text-mist transition hover:text-gold-200">
             <Icon name="arrow-left" className="h-3.5 w-3.5" /> All insights
           </Link>
@@ -159,7 +162,7 @@ export function InsightArticle({ article }: { article: Insight }) {
       <div className="shell max-w-3xl pb-20">
         <div className="prose-lux">
           {article.body.map((block, i) => (
-            <section key={i}>
+            <Reveal as="section" key={i}>
               {block.heading ? <h2>{block.heading}</h2> : null}
               {block.paragraphs.map((p, j) => (
                 <p key={j}>{p}</p>
@@ -171,7 +174,7 @@ export function InsightArticle({ article }: { article: Insight }) {
                   ))}
                 </ul>
               ) : null}
-            </section>
+            </Reveal>
           ))}
         </div>
 
@@ -181,6 +184,7 @@ export function InsightArticle({ article }: { article: Insight }) {
             Want this level of engineering <span className="serif-accent text-gold">in your product?</span>
           </h2>
           <div className="mt-7 flex flex-wrap gap-3">
+            {service && <Link className="btn btn-line" to={`/services/${service.id}`}>{service.title} services</Link>}
             <Button to="/book" arrow track={`insight_${article.id}_book`}>
               Book a free call
             </Button>

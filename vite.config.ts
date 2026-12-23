@@ -40,13 +40,25 @@ const apiProxy: ProxyOptions = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    // Emit the module worker in the main graph so it can reuse the hashed Three.js vendor chunk.
+    name: "reflection-worker",
+    resolveId(id) { if (id === "virtual:reflection-url") return "\0reflection-url"; },
+    load(id) {
+      if (id !== "\0reflection-url") return;
+      if (this.meta.watchMode) return 'export default "/src/components/pmremWorker.ts"';
+      const ref = this.emitFile({type:"chunk",id:path.resolve(__dirname,"src/components/pmremWorker.ts")});
+      return "export default import.meta.ROLLUP_FILE_URL_" + ref + ";";
+    }
+  }],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
     },
   },
   build: {
+    // The Node server uses the hashed route filenames for module preloads.
+    manifest: true,
     // Modern baseline: every browser that supports ES modules and `import()` (which this app
     // requires anyway) also supports ES2022, so shipping down-levelled syntax only adds bytes.
     target: "es2022",
