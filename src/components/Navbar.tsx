@@ -392,9 +392,6 @@ export default function Navbar() {
               </Link>
             ))}
           </div>
-          <div className="wx-shortcuts">
-            {services.map(s=><Link key={s.id} to={"/services/"+s.id}><Icon name={s.icon} className="size-4"/>{s.title}<Icon name="arrow-up-right" className="size-4"/></Link>)}
-          </div>
           <div className="mt-8 grid grid-cols-2 gap-3">
             <Link to="/book" className="btn btn-gold">
               Book a call

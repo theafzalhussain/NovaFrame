@@ -180,7 +180,31 @@ async function sendViaResend(message: Message, settings: SiteSettings) {
   }
 }
 
+const logoUrl = "https://webxstudio.me/brand/webx-email.png";
+const logoImage = `<img src="${logoUrl}" alt="WebXstudio" width="116" height="40" style="display:block;width:116px;height:40px;border:0;color:#e3c88c;">`;
+let logoCheck: Promise<boolean> | undefined;
+let checkAgain = 0;
+
+// Local code can be ahead of the public assets. Share one check across both recipients.
+function publicLogoReady() {
+  if (!logoCheck || Date.now() >= checkAgain) {
+    checkAgain = Date.now() + 60_000;
+    logoCheck = fetch(logoUrl, { method: "HEAD", signal: AbortSignal.timeout(1500) })
+      .then(res => res.ok && res.headers.get("content-type")?.split(";")[0] === "image/png")
+      .catch(() => false);
+  }
+  return logoCheck;
+}
+
 export async function send(message: Message, settings: SiteSettings) {
+  if (message.html.includes(logoImage) && !(await publicLogoReady())) {
+    const wordmark = `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td align="center" width="34" height="34" style="background:#15120e;border:1px solid #d4ad66;border-radius:9px;color:#e3c88c;font:26px/34px ${SERIF};">X</td>
+      <td style="padding-left:12px;color:#f3eee5;font:20px/22px ${SERIF};">Web<span style="color:#e3c88c;">X.</span>
+        <div style="font:9px/13px ${MONO};letter-spacing:3.5px;color:#c2baab;">STUDIO</div>
+      </td></tr></table>`;
+    message = { ...message, html: message.html.replace(logoImage, wordmark) };
+  }
   if (brevoEnabled()) {
     await sendViaBrevo(message, settings);
     return;
@@ -447,8 +471,6 @@ function renderHtml(spec: EmailSpec, ctx: MailContext) {
   );
 
   const site = ctx.siteUrl ? `&nbsp;&nbsp;·&nbsp;&nbsp;<a href="${esc(ctx.siteUrl)}" style="color:#c2baab;text-decoration:none;white-space:nowrap;">${esc(hostOf(ctx.siteUrl))}</a>` : "";
-  // Use the public site logo even when the API runs on a separate host.
-  const logo = "https://webxstudio.me/brand/logo.png";
 
   return `<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -480,15 +502,7 @@ function renderHtml(spec: EmailSpec, ctx: MailContext) {
   <tr><td style="padding:0 8px 18px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td valign="middle">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td align="center" valign="middle" width="40" height="40" style="width:40px;height:40px;">
-            <img src="${logo}" alt="${esc(settings.short || settings.name)}" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:10px;color:#e3c88c;">
-          </td>
-          <td valign="middle" style="padding-left:12px;">
-            <div style="font-family:${SERIF};font-size:19px;line-height:1;color:#f3eee5;">${esc(settings.short || settings.name)}<span style="color:#d4ad66;">.</span></div>
-            <div style="margin-top:6px;font-family:${MONO};font-size:8.5px;letter-spacing:3.6px;text-transform:uppercase;color:#9b9385;">Studio</div>
-          </td>
-        </tr></table>
+        ${logoImage}
       </td>
       <td align="right" valign="middle" class="hide-sm" style="font-family:${MONO};font-size:10px;letter-spacing:2.2px;text-transform:uppercase;color:#9b9385;">${esc(spec.docLabel)}</td>
     </tr></table>
